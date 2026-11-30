@@ -1,4 +1,4 @@
-import{j as t}from"./index-CgrWZPIR.js";import{a as M}from"./vendor-ui-ChhscSTM.js";import"./vendor-three-hjsS8HIS.js";const Ve=`
+import{j as t}from"./index-DZcBH_v2.js";import{a as M}from"./vendor-ui-ChhscSTM.js";import"./vendor-three-hjsS8HIS.js";const Ve=`
 attribute vec2 point;
 varying highp vec2 uv;
 void main() {
