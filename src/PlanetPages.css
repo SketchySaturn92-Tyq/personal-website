@@ -1,6 +1,5 @@
 /* ==========================================================================
-   STANDALONE PLANET PAGES — 5 DISTINCT ARCHITECTURAL ATMOSPHERES
-   Non-scrolling (desktop 100svh) standalone destination rooms!
+   STANDALONE PLANET PAGES — ZERO-HITCH COMPOSITED OVERLAYS
    ========================================================================== */
 
 .planet-page {
@@ -11,64 +10,96 @@
   flex-direction: column;
   width: 100vw;
   height: 100svh;
-  padding: 84px clamp(20px, 4vw, 56px) 26px;
+  /* Generous bottom clearance so content scrolls freely under the fixed bottom "返回航线" dock */
+  padding: 86px clamp(20px, 4vw, 56px) 108px;
   overflow-y: auto;
   overflow-x: hidden;
-  animation: planetArrive 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 188, 147, 0.32) transparent;
+  will-change: opacity;
+  animation: planetFadeArrive 280ms ease-out;
+  transition: opacity 240ms ease-out;
 }
 
-@keyframes planetArrive {
+.planet-page.is-departing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes planetFadeArrive {
   from {
     opacity: 0;
-    transform: scale(1.035);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
-/* 5 Distinct Planetary Color Worlds */
+/* Soft bottom gradient veil so scrolling lines melt cleanly behind the fixed bottom return button */
+.planet-page__bottom-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 88px;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(10, 10, 14, 0.88) 0%, rgba(10, 10, 14, 0.42) 48%, transparent 100%);
+}
+
+/* Planetary Atmospheres */
 .planet-page--mars {
-  --p-accent: #eb7a52;
-  --p-soft: #f6c4a8;
+  --p-accent: #e9cca3;
+  --p-soft: #f2e8da;
   background:
-    radial-gradient(circle at 86% 92%, rgba(212, 92, 52, 0.32) 0%, rgba(120, 42, 24, 0.14) 38%, transparent 66%),
-    linear-gradient(155deg, #160b09 0%, #0b090e 65%, #07080d 100%);
+    radial-gradient(ellipse at 85% 77%, #37231e 0%, transparent 55%),
+    #151213;
+  color: #f2e8da;
 }
 
 .planet-page--jupiter {
-  --p-accent: #e5b976;
-  --p-soft: #f6e1bc;
+  --p-accent: #e4be81;
+  --p-soft: #f5ede1;
   background:
-    radial-gradient(ellipse 75% 55% at 50% 105%, rgba(216, 154, 84, 0.28) 0%, rgba(112, 74, 36, 0.12) 45%, transparent 72%),
-    linear-gradient(170deg, #120f0a 0%, #090b12 72%);
+    radial-gradient(ellipse at 80% 12%, rgba(65, 50, 46, 0.46) 0%, transparent 48%),
+    linear-gradient(155deg, #1d1b22 0%, #151518 64%, #242022 100%);
+  color: #f5ede1;
 }
 
 .planet-page--saturn {
-  --p-accent: #8ab4f8;
+  --p-accent: #e8c794;
   --p-soft: #f5dfb8;
   background:
-    radial-gradient(ellipse 80% 45% at 80% 12%, rgba(229, 201, 155, 0.18) 0%, transparent 58%),
-    radial-gradient(circle at 15% 85%, rgba(138, 180, 248, 0.16) 0%, transparent 52%),
-    linear-gradient(160deg, #070c18 0%, #090d19 60%, #05070e 100%);
+    radial-gradient(ellipse 75% 46% at 80% 14%, rgba(232, 199, 148, 0.16) 0%, transparent 58%),
+    radial-gradient(circle at 15% 84%, rgba(138, 180, 248, 0.14) 0%, transparent 52%),
+    linear-gradient(160deg, #0d101c 0%, #090c16 64%, #060810 100%);
 }
 
 .planet-page--pluto {
-  --p-accent: #7ce0ff;
-  --p-soft: #c4b5fd;
+  --p-accent: #88c4ff;
+  --p-soft: #dcecff;
   background:
-    radial-gradient(circle at 18% 18%, rgba(124, 224, 255, 0.16) 0%, transparent 48%),
-    radial-gradient(circle at 85% 82%, rgba(167, 139, 250, 0.16) 0%, transparent 50%),
-    linear-gradient(155deg, #040a14 0%, #070e1c 65%, #05070e 100%);
+    radial-gradient(circle at 22% 20%, rgba(136, 196, 255, 0.14) 0%, transparent 50%),
+    radial-gradient(circle at 82% 80%, rgba(167, 139, 250, 0.12) 0%, transparent 50%),
+    linear-gradient(155deg, #050a15 0%, #070d1b 65%, #04070e 100%);
 }
 
-.planet-page--pulsar {
-  --p-accent: #c4b5fd;
-  --p-soft: #f5dfb8;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(196, 181, 253, 0.16) 0%, rgba(229, 201, 155, 0.08) 38%, transparent 68%),
-    #04050a;
+/* Full-Bleed Zero-Border Black Hole Observatory */
+.planet-page--blackhole {
+  --p-accent: #edb57b;
+  --p-soft: #f1eae0;
+  position: fixed !important;
+  inset: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  justify-content: flex-end;
+  overflow: hidden !important;
+  background: #030407 !important;
+  animation: planetFadeArrive 300ms ease-out !important;
+  transform: none !important;
 }
 
 .planet-page__grid {
@@ -76,491 +107,1123 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(244, 241, 234, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(244, 241, 234, 0.025) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: radial-gradient(circle at 50% 50%, #000 25%, transparent 85%);
-}
-
-/* Planetary Top Navigation Bar */
-.planet-topbar {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 1380px);
-  margin: 0 auto 22px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(244, 241, 234, 0.1);
-}
-
-.planet-back-btn,
-.planet-next-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 241, 234, 0.18);
-  background: rgba(12, 16, 26, 0.68);
-  backdrop-filter: blur(12px);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  transition: border-color 200ms ease, color 200ms ease, transform 200ms ease;
-}
-
-.planet-back-btn:hover,
-.planet-next-btn:hover {
-  border-color: var(--p-accent);
-  color: var(--p-accent);
-  transform: translateY(-1px);
-}
-
-.planet-quick-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 241, 234, 0.1);
-  background: rgba(8, 11, 18, 0.65);
-}
-
-.planet-quick-tabs button {
-  padding: 6px 13px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(244, 241, 234, 0.62);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  transition: background 200ms ease, color 200ms ease;
-}
-
-.planet-quick-tabs button.is-active {
-  background: var(--p-accent);
-  color: #06080f;
-  font-weight: 600;
+    linear-gradient(to right, rgba(244, 241, 234, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 241, 234, 0.018) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: radial-gradient(circle at 50% 50%, #000 20%, transparent 82%);
 }
 
 .planet-body {
   position: relative;
   z-index: 2;
   flex: 1;
-  width: min(100%, 1380px);
+  width: min(100%, 1060px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
-.planet-eyebrow {
-  display: inline-block;
-  margin-bottom: 10px;
-  color: var(--p-accent);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.planet-h1 {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-size: clamp(28px, 3.2vw, 44px);
-  font-weight: 400;
-  line-height: 1.14;
-  color: var(--ink);
-}
-
-.planet-lead {
-  margin: 0 0 22px;
-  max-width: 68ch;
-  color: rgba(244, 241, 234, 0.74);
-  font-size: 14.5px;
-  line-height: 1.68;
-}
-
 /* ==========================================================================
-   01 · MARS LAYOUT (SPLIT COMMAND DECK)
+   EVENT HORIZON BLACK HOLE STAGE & HUD
    ========================================================================== */
-.mars-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
-  gap: clamp(32px, 4vw, 64px);
+.eh-stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #030407;
+  z-index: 1;
+}
+
+.eh-surface {
+  position: fixed;
+  inset: 0;
+  width: 100vw !important;
+  height: 100vh !important;
+  display: block;
+  border: 0;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.eh-surface:active {
+  cursor: grabbing;
+}
+
+.eh-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: linear-gradient(
+    to bottom,
+    rgba(5, 5, 6, 0.34),
+    transparent 26%,
+    transparent 74%,
+    rgba(5, 5, 6, 0.42)
+  );
+}
+
+.eh-header {
+  position: fixed;
+  top: clamp(78px, 10vh, 102px);
+  left: 0;
+  right: 0;
+  z-index: 9;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-inline: clamp(18px, 3.2vw, 48px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.eh-eyebrow {
+  color: #edb57b;
+  font-size: 11px;
+  letter-spacing: 0.21em;
+  display: flex;
   align-items: center;
+  gap: 10px;
 }
 
-.mars-dossier {
-  background: linear-gradient(155deg, rgba(44, 22, 18, 0.96) 0%, rgba(16, 12, 16, 0.98) 100%) !important;
-  border: 1px solid rgba(235, 122, 82, 0.34);
+.eh-sigil {
+  width: 24px;
+  height: 17px;
 }
 
-.mars-pillars-tabs {
+.eh-title {
+  font: 400 clamp(26px, 2.8vw, 44px) / 1.06 var(--font-display, "Instrument Serif", Georgia, serif);
+  letter-spacing: -0.04em;
+  margin: 7px 0 0;
+  color: #f1eae0;
+}
+
+.eh-header-actions {
+  display: flex;
+  gap: 9px;
+  pointer-events: auto;
+}
+
+.eh-circle-btn {
+  appearance: none;
+  outline: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(241, 224, 204, 0.22);
+  background: rgba(9, 10, 12, 0.72);
+  color: #efebe5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.eh-circle-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eh-circle-btn:hover {
+  color: #edb57b;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eh-circle-btn[aria-pressed='true'] {
+  color: #edb57b;
+  background: rgba(237, 181, 123, 0.14);
+  border-color: rgba(237, 181, 123, 0.55);
+}
+
+.eh-settings {
+  pointer-events: auto;
+  position: fixed;
+  z-index: 12;
+  right: clamp(18px, 3.2vw, 48px);
+  top: clamp(132px, 17vh, 158px);
+  width: min(300px, calc(100vw - 36px));
+  padding: 22px;
+  background: rgba(13, 14, 17, 0.92);
+  border: 1px solid rgba(189, 166, 141, 0.24);
+  border-radius: 16px;
+  backdrop-filter: blur(24px);
+  max-height: calc(100vh - 230px);
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  color: #efebe5;
+}
+
+.eh-settings h2 {
+  font-size: 13.5px;
+  margin: 0 0 18px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.eh-presets {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+
+.eh-presets button {
+  flex: 1;
+  font-size: 11px;
+  padding: 8px 0;
+  border: 1px solid rgba(189, 166, 141, 0.24);
+  border-radius: 6px;
+  background: transparent;
+  color: #efebe5;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.eh-presets button:hover {
+  color: #edb57b;
+  border-color: rgba(237, 181, 123, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.eh-setting {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr auto;
   gap: 10px;
   margin-bottom: 16px;
+  font-size: 12px;
+  align-items: center;
 }
 
-.mars-pillar-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 13px 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(244, 241, 234, 0.11);
-  background: rgba(18, 13, 15, 0.68);
-  text-align: left;
-  transition: border-color 200ms ease, background 200ms ease;
+.eh-setting output {
+  color: #edb57b;
+  font-family: var(--font-mono, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
 }
 
-.mars-pillar-tab small {
-  color: var(--p-accent);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-}
-
-.mars-pillar-tab strong {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.mars-pillar-tab.is-active {
-  border-color: var(--p-accent);
-  background: rgba(235, 122, 82, 0.15);
-}
-
-.mars-pillar-detail {
-  padding: 20px 24px;
-  border-radius: 20px;
-  border: 1px solid rgba(235, 122, 82, 0.28);
-  background: rgba(24, 15, 16, 0.82);
-}
-
-.mars-pillar-detail__head {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  color: var(--p-accent);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-}
-
-.mars-pillar-detail h3 {
-  margin: 0 0 6px;
-  font-size: 18px;
-  color: var(--ink);
-}
-
-.mars-pillar-detail p {
+.eh-setting input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
   margin: 0;
-  color: rgba(244, 241, 234, 0.76);
-  font-size: 14px;
-  line-height: 1.65;
+  accent-color: #edb57b;
+  cursor: pointer;
 }
 
-/* ==========================================================================
-   02 · JUPITER LAYOUT (HORIZONTAL CHRONO-ASTROLABE)
-   ========================================================================== */
-.jupiter-layout {
-  max-width: 1080px;
+.eh-setting select {
+  font: inherit;
+  color: #e5d8c8;
+  background: #17181c;
+  border: 1px solid rgba(189, 166, 141, 0.26);
+  border-radius: 5px;
+  padding: 4px 6px;
 }
 
-.jupiter-dial-rail {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin: 18px 0 26px;
-  padding: 12px 0;
-}
-
-.jupiter-dial-line {
-  position: absolute;
-  top: 24px;
-  left: 6%;
-  right: 6%;
-  height: 1.5px;
-  background: linear-gradient(90deg, transparent, rgba(229, 185, 118, 0.45), transparent);
-}
-
-.jupiter-epoch-node {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  border: 0;
+.eh-capture-btn {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(189, 166, 141, 0.26);
+  border-radius: 7px;
   background: transparent;
-  color: rgba(244, 241, 234, 0.56);
-}
-
-.jupiter-epoch-node__orb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid rgba(229, 185, 118, 0.45);
-  background: #120f0a;
-  transition: transform 220ms ease, background 220ms ease, box-shadow 220ms ease;
-}
-
-.jupiter-epoch-node.is-active .jupiter-epoch-node__orb {
-  background: var(--p-accent);
-  transform: scale(1.22);
-  box-shadow: 0 0 22px rgba(229, 185, 118, 0.75);
-}
-
-.jupiter-epoch-node strong {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--ink);
-}
-
-.jupiter-epoch-node small {
-  font-size: 11px;
-}
-
-.jupiter-epoch-stage {
-  padding: clamp(26px, 3vw, 38px);
-  border-radius: 28px;
-  border: 1px solid rgba(229, 185, 118, 0.28);
-  background: linear-gradient(160deg, rgba(28, 22, 14, 0.88), rgba(12, 11, 14, 0.94));
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
-}
-
-.jupiter-epoch-stage__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--p-accent);
-}
-
-.jupiter-epoch-stage h2 {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 400;
-  color: var(--ink);
-}
-
-.jupiter-epoch-stage p {
-  margin: 0 0 22px;
-  color: rgba(244, 241, 234, 0.78);
-  font-size: 15px;
-  line-height: 1.72;
-}
-
-.jupiter-epoch-stage__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.jupiter-artifact {
+  color: #efebe5;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(229, 185, 118, 0.25);
-  background: rgba(229, 185, 118, 0.08);
-  color: var(--p-soft);
-  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
 }
 
-.jupiter-nav-btns {
+.eh-capture-btn:hover:not(:disabled) {
+  color: #edb57b;
+  border-color: rgba(237, 181, 123, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.eh-capture-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.eh-capture-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eh-capture-status {
+  font-size: 10.5px;
+  color: #b6b0a9;
+  margin: 10px 0 0;
+}
+
+.eh-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  user-select: none;
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 clamp(18px, 3.2vw, 48px) max(env(safe-area-inset-bottom), 22px);
+}
+
+.eh-telemetry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
 }
 
-/* ==========================================================================
-   03 · SATURN LAYOUT (TWO-WING ROYAL ARCHIVE)
-   ========================================================================== */
-.saturn-head-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 22px;
-}
-
-.saturn-wing-switcher {
-  display: inline-flex;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 999px;
-  border: 1px solid rgba(138, 180, 248, 0.25);
-  background: rgba(9, 14, 26, 0.78);
-}
-
-.saturn-wing-switcher button {
+.eh-zone-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 18px;
-  border: 0;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: transparent;
-  color: rgba(244, 241, 234, 0.7);
-  font-size: 13px;
-  transition: background 200ms ease, color 200ms ease;
+  border: 1px solid rgba(237, 181, 123, 0.24);
+  background: rgba(10, 11, 15, 0.78);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  color: #f1eae0;
+  letter-spacing: 0.05em;
 }
 
-.saturn-wing-switcher button.is-active {
-  background: var(--p-soft);
-  color: #070912;
+.eh-zone-pill small {
+  font-family: var(--font-mono, Consolas, monospace);
+  font-size: 10.5px;
+  color: #edb57b;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.eh-zone-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #edb57b;
+  box-shadow: 0 0 8px rgba(237, 181, 123, 0.8);
+}
+
+.eh-zone-pill--critical {
+  border-color: rgba(255, 179, 107, 0.65);
+  box-shadow: 0 0 22px rgba(255, 160, 82, 0.22);
+}
+
+.eh-zone-pill--critical .eh-zone-pill__dot {
+  background: #ffd28a;
+  box-shadow: 0 0 12px #ffb86c;
+}
+
+.eh-zone-pill--beyond {
+  border-color: rgba(140, 200, 255, 0.6);
+  box-shadow: 0 0 24px rgba(120, 185, 255, 0.24);
+}
+
+.eh-zone-pill--beyond .eh-zone-pill__dot {
+  background: #8cc8ff;
+  box-shadow: 0 0 12px #8cc8ff;
+}
+
+.eh-zone-pill--beyond small {
+  color: #9ed2ff;
+}
+
+.eh-status {
+  display: flex;
+  gap: clamp(16px, 2vw, 30px);
+  align-items: flex-end;
+}
+
+.eh-metric {
+  display: grid;
+  gap: 5px;
+}
+
+.eh-metric__label {
+  font-size: 10px;
+  color: #b6b0a9;
+  letter-spacing: 0.1em;
+}
+
+.eh-metric__value {
+  font: 500 15px/1.1 var(--font-mono, "IBM Plex Mono", Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  color: #efebe5;
+  letter-spacing: 0.02em;
+}
+
+.eh-metric__value.is-surging {
+  color: #ffd089;
+  text-shadow: 0 0 16px rgba(255, 185, 98, 0.55);
+}
+
+.eh-metric__value.is-infinite {
+  color: #9ed2ff;
+  text-shadow: 0 0 16px rgba(140, 200, 255, 0.55);
+}
+
+.eh-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.eh-scrubber-box {
+  width: 268px;
+  padding: 7px 12px 9px;
+  border-radius: 14px;
+  border: 1px solid rgba(241, 224, 204, 0.18);
+  background: rgba(10, 11, 15, 0.78);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.eh-scrubber-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: rgba(239, 235, 229, 0.58);
+  letter-spacing: 0.05em;
+  margin-bottom: 5px;
+}
+
+.eh-scrubber-labels__horizon {
+  color: #edb57b;
+}
+
+.eh-scrubber-track-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.eh-scrubber-input {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: #edb57b;
+  cursor: pointer;
+}
+
+.eh-scrubber-horizon-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1.5px;
+  background: rgba(255, 196, 128, 0.85);
+  pointer-events: none;
+}
+
+.eh-hint {
+  font-size: 10px;
+  color: #b6b0a9;
+  letter-spacing: 0.08em;
+}
+
+.eh-btn--motion {
+  padding: 0 10px;
+  gap: 7px;
+}
+
+.eh-btn--motion svg {
+  width: 14px;
+  height: 14px;
+  color: #edb57b;
+}
+
+.eh-toolbar {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(241, 224, 204, 0.22);
+  border-radius: 25px;
+  padding: 0 5px;
+  background: rgba(12, 12, 14, 0.85);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.eh-btn {
+  appearance: none;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: #efebe5;
+  height: 39px;
+  min-width: 36px;
+  border-radius: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.eh-btn:hover:not(:disabled) {
+  color: #edb57b;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.eh-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.eh-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eh-btn--plunge {
+  padding: 0 12px;
+  gap: 7px;
+  font-weight: 500;
+  color: #f6e7d2;
+}
+
+.eh-plunge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #edb57b;
+  box-shadow: 0 0 8px rgba(237, 181, 123, 0.85);
+}
+
+.eh-btn--plunge.is-active {
+  color: #ffd394;
+  background: rgba(237, 181, 123, 0.14);
+}
+
+.eh-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(229, 218, 201, 0.22);
+  margin: 0 3px;
+}
+
+@media (max-width: 900px) {
+  .eh-telemetry {
+    display: none;
+  }
+  .eh-hud {
+    justify-content: flex-end;
+    padding-bottom: 74px;
+  }
+}
+
+/* ==========================================================================
+   01 · MARS — 自我介绍 / 关于我
+   ========================================================================== */
+.mars-editorial-wrap {
+  width: min(1040px, 100%);
+  padding: clamp(8px, 2vh, 24px) 0;
+}
+
+.mars-ed-h1 {
+  margin: 0 0 clamp(20px, 3vh, 30px);
+  font: 500 clamp(34px, 4.6vw, 58px)/1.18 Georgia, "Songti SC", SimSun, serif;
+  color: #f2e8da;
+}
+
+.mars-ed-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.78fr) 1.72fr;
+  gap: clamp(24px, 5vw, 76px);
+  align-items: center;
+}
+
+.mars-ed-card {
+  padding: 24px 26px;
+  border: 1px solid #78604a;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #382822 0%, #1d191a 75%);
+  overflow: hidden;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.36);
+}
+
+.mars-ed-art {
+  height: 108px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.mars-ed-art::before,
+.mars-ed-art::after {
+  content: "";
+  position: absolute;
+  width: 128px;
+  height: 70px;
+  border: 1px solid #927053;
+  border-radius: 50%;
+  transform: rotate(-30deg);
+  z-index: -1;
+}
+
+.mars-ed-art::after {
+  transform: rotate(38deg);
+  opacity: 0.45;
+}
+
+.mars-ed-art i {
+  font: italic 62px/1 Georgia, serif;
+  color: #e6c69e;
+}
+
+.mars-ed-card h2 {
+  margin: 0;
+  font: 500 30px/1.36 Georgia, "Songti SC", SimSun, serif;
+  color: #f2e8da;
+}
+
+.mars-ed-name-en {
+  font: 400 18px Georgia, serif;
+  color: #d2b899;
+}
+
+.mars-ed-handle {
+  margin: 2px 0 0;
+  font: 13px/1.9 var(--font-mono, Consolas, monospace);
+  color: #c5b7a7;
+}
+
+.mars-ed-details {
+  border-top: 1px solid #594a41;
+  margin-top: 14px;
+  padding-top: 13px;
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #e8dccd;
+}
+
+.mars-ed-rows h2 {
+  margin: 0 0 10px;
+  font: 500 24px/1.3 Georgia, "Songti SC", SimSun, serif;
+  color: #f2e8da;
+}
+
+.mars-ed-interests {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 26px;
+  margin: 0;
+}
+
+.mars-ed-interests > div {
+  border-top: 1px solid #58463b;
+  padding: 13px 0;
+}
+
+.mars-ed-interests dt {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #e9cca3;
+}
+
+.mars-ed-interests dd {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 4px 0 0;
+  color: #ded2c7;
+}
+
+.mars-ed-note {
+  margin-top: clamp(22px, 3.2vh, 34px);
+  padding-top: 18px;
+  border-top: 1px solid #715a47;
+  display: flex;
+  gap: 26px;
+}
+
+.mars-ed-note h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #d2b798;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.mars-ed-note__body {
+  max-width: 52em;
+}
+
+.mars-ed-note__body p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.88;
+  color: #efe5d7;
+}
+
+.mars-ed-note__body p + p {
+  margin-top: 0.72em;
+}
+
+@media (max-width: 720px) {
+  .mars-ed-grid {
+    grid-template-columns: 1fr;
+  }
+  .mars-ed-card {
+    position: relative;
+    padding-right: 92px;
+  }
+  .mars-ed-art {
+    position: absolute;
+    right: 14px;
+    top: 10px;
+    width: 74px;
+    height: 74px;
+    opacity: 0.68;
+  }
+  .mars-ed-art::before,
+  .mars-ed-art::after {
+    width: 80px;
+    height: 45px;
+  }
+  .mars-ed-art i {
+    font-size: 42px;
+  }
+  .mars-ed-note {
+    display: block;
+  }
+  .mars-ed-note h2 {
+    margin-bottom: 8px;
+  }
+}
+
+@media (max-width: 540px) {
+  .mars-ed-interests {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   02 · JUPITER — 成长时间线
+   ========================================================================== */
+.jup-tl-wrap {
+  width: min(1050px, 100%);
+  justify-content: flex-start;
+  padding-top: clamp(10px, 2.5vh, 32px);
+}
+
+.jup-tl-h1 {
+  margin: 0;
+  font: 500 clamp(38px, 5.8vw, 68px)/1.16 Georgia, "Songti SC", SimSun, serif;
+  letter-spacing: 0.02em;
+  color: #f5ede1;
+}
+
+.jup-tl-intro {
+  margin: 12px 0 clamp(26px, 4vh, 46px);
+  color: #c4b8ad;
+  font-size: 15px;
+}
+
+.jup-tl-track {
+  border-top: 1px solid rgba(181, 158, 120, 0.18);
+  padding-top: 18px;
+}
+
+.jup-tl-axis-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #70604b transparent;
+  padding: 8px 4px 20px;
+}
+
+.jup-tl-chart {
+  min-width: 440px;
+}
+
+.jup-tl-axis {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.jup-tl-axis::before {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  inset-inline: calc(100% / 16);
+  height: 1px;
+  background: linear-gradient(90deg, #866f54, #d1b38b, #866f54);
+}
+
+.jup-tl-node {
+  outline: none;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: #c4b8ad;
+  font: 400 clamp(16px, 2vw, 22px)/1.1 Georgia, serif;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.jup-tl-node:hover {
+  color: #ffe4b3;
+}
+
+.jup-tl-node:focus-visible {
+  color: #ffe4b3;
+}
+
+.jup-tl-node::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  border: 1px solid #e4be81;
+  border-radius: 50%;
+  background: #262228;
+  transition: background 0.2s ease, box-shadow 0.25s ease;
+}
+
+.jup-tl-node[aria-expanded="true"] {
+  color: #e4be81;
+}
+
+.jup-tl-node[aria-expanded="true"]::after {
+  background: #ffe1a7;
+  box-shadow: 0 0 0 5px rgba(227, 185, 111, 0.14), 0 0 22px rgba(228, 190, 129, 0.5);
+  animation: jupNodeIgnite 0.55s ease-out;
+}
+
+@keyframes jupNodeIgnite {
+  35% {
+    box-shadow: 0 0 0 9px rgba(227, 185, 111, 0.18), 0 0 28px rgba(228, 190, 129, 0.56);
+  }
+}
+
+.jup-tl-branches {
+  list-style: none;
+  margin: 0 0 0 var(--anchor);
+  padding: 0;
+}
+
+.jup-tl-branches.is-left {
+  margin: 0 calc(100% - var(--anchor)) 0 0;
+  text-align: right;
+}
+
+.jup-tl-branches li {
+  position: relative;
+  padding: 22px 0 0 31px;
+  line-height: 24px;
+  color: #e7daca;
+}
+
+.jup-tl-branches.is-left li {
+  padding: 22px 31px 0 0;
+}
+
+.jup-tl-branches li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #c8a575;
+  transform-origin: top;
+  animation: jupGrowY 0.24s ease-out var(--delay, 0ms) both;
+}
+
+.jup-tl-branches li:last-child::before {
+  height: 34px;
+  bottom: auto;
+}
+
+.jup-tl-branches li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 34px;
+  width: 23px;
+  border-top: 1px solid #c8a575;
+  transform-origin: left;
+  animation: jupGrowX 0.24s ease-out calc(var(--delay, 0ms) + 120ms) both;
+}
+
+.jup-tl-branches.is-left li::before,
+.jup-tl-branches.is-left li::after {
+  left: auto;
+  right: 0;
+}
+
+.jup-tl-branches.is-left li::after {
+  transform-origin: right;
+}
+
+@keyframes jupGrowY {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes jupGrowX {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes jupAppear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+.jup-tl-branches li > span {
+  display: inline-block;
+  max-width: 39rem;
+  vertical-align: top;
+  text-align: start;
+  animation: jupAppear 0.3s ease-out calc(var(--delay, 0ms) + 190ms) both;
+}
+
+.jup-tl-branches.is-left li > span {
+  text-align: right;
+}
+
+.jup-tl-branches strong {
+  display: block;
+  color: #f5ede1;
+  font-size: 16px;
   font-weight: 600;
 }
 
-.saturn-papers-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
+.jup-tl-branches small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.72;
+  color: #c4b8ad;
 }
 
-.saturn-honours-wing {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.saturn-medals-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.saturn-medal-card {
-  display: flex;
+.jup-tl-links {
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 11px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(138, 180, 248, 0.16);
-  background: rgba(11, 17, 30, 0.82);
-  text-align: left;
-  transition: border-color 200ms ease, transform 200ms ease;
+  gap: 10px;
+  margin-left: 8px;
 }
 
-.saturn-medal-card:hover {
-  border-color: var(--p-soft);
-  transform: translateY(-2px);
+.jup-tl-branches.is-left .jup-tl-links {
+  justify-content: flex-end;
 }
 
-.saturn-medal-card__thumb {
-  position: relative;
-  width: 82px;
-  height: 58px;
-  border-radius: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: #05070c;
+.jup-tl-links a,
+.jup-tl-inline-btn {
+  outline: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: #e4be81;
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
-.saturn-medal-card__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.jup-tl-inline-btn em {
+  font-style: normal;
 }
 
-.saturn-medal-card__eye {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(7, 10, 18, 0.85);
-  color: var(--p-soft);
+.jup-tl-links a:hover,
+.jup-tl-inline-btn:hover {
+  color: #ffe4b3;
 }
 
-.saturn-medal-card__info {
+.jup-tl-proofs {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 9px;
 }
 
-.saturn-medal-card__info strong {
+.jup-tl-branches.is-left .jup-tl-proofs {
+  justify-content: flex-end;
+}
+
+.jup-tl-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 190, 129, 0.24);
+  background: rgba(34, 29, 32, 0.72);
+  color: #e4be81;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
 }
 
-.saturn-medal-card__info small {
-  font-size: 11px;
-  color: rgba(244, 241, 234, 0.56);
+.jup-tl-proof:hover {
+  border-color: #e4be81;
+  background: rgba(228, 190, 129, 0.12);
+  transform: translateY(-1px);
+}
+
+.jup-tl-proof em {
+  font-style: normal;
+}
+
+.jup-tl-proof img {
+  object-fit: contain;
+  border-radius: 3px;
+  background: #eee;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .jup-tl-branches {
+    width: min(76vw, calc(100% - var(--anchor)));
+  }
+  .jup-tl-branches.is-left {
+    width: min(76vw, var(--anchor));
+    margin-left: auto;
+  }
 }
 
 /* ==========================================================================
-   04 · PLUTO LAYOUT (HOLOGRAPHIC 3-SLOT AI WORKBENCH)
+   03 · SATURN — INDIVIDUALLY SPLIT PROJECTS & INDIE APP WORKBENCH
    ========================================================================== */
 .pluto-layout {
+  width: min(100%, 1260px);
   display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: clamp(24px, 3vw, 44px);
-  align-items: center;
+  grid-template-columns: clamp(190px, 24vw, 280px) minmax(0, 1fr);
+  gap: clamp(18px, 2.6vw, 40px);
+  align-items: start;
+  padding-top: clamp(6px, 1.5vh, 18px);
+}
+
+.pluto-rail {
+  position: sticky;
+  top: 24px;
+}
+
+.pluto-rail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .pluto-rail__title {
-  margin: 0 0 20px;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.5vw, 34px);
+  font-size: clamp(22px, 2.3vw, 30px);
   font-weight: 400;
   line-height: 1.2;
 }
 
+.pluto-rail__gh-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: rgba(232, 199, 148, 0.82);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+
+.pluto-rail__gh-link:hover {
+  color: #ffe4b3;
+}
+
 .pluto-slot-list {
   display: grid;
-  gap: 10px;
+  gap: 7px;
 }
 
 .pluto-slot-btn {
+  outline: none;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  border: 1px solid rgba(124, 224, 255, 0.18);
-  background: rgba(8, 16, 30, 0.72);
-  color: rgba(244, 241, 234, 0.78);
-  font-size: 13.5px;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(232, 199, 148, 0.16);
+  background: rgba(12, 15, 26, 0.76);
+  color: rgba(244, 241, 234, 0.76);
+  font-size: 13px;
   text-align: left;
-  transition: border-color 200ms ease, background 200ms ease, color 200ms ease;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.pluto-slot-btn svg {
+  flex-shrink: 0;
+  color: rgba(232, 199, 148, 0.78);
+}
+
+.pluto-slot-btn:hover {
+  border-color: rgba(232, 199, 148, 0.42);
+  color: #f4f1ea;
 }
 
 .pluto-slot-btn.is-active {
-  border-color: var(--p-accent);
-  background: rgba(124, 224, 255, 0.14);
-  color: var(--ink);
+  border-color: var(--p-accent, #e8c794);
+  background: rgba(232, 199, 148, 0.14);
+  color: #f7f1e6;
   font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.08);
+}
+
+.pluto-slot-btn:focus-visible {
+  border-color: var(--p-accent, #e8c794);
+  box-shadow: 0 0 0 2px rgba(232, 199, 148, 0.28);
 }
 
 .pluto-stage {
-  padding: clamp(24px, 2.8vw, 34px);
-  border-radius: 28px;
-  border: 1px solid rgba(124, 224, 255, 0.24);
-  background: rgba(8, 15, 28, 0.86);
+  padding: clamp(22px, 2.6vw, 34px);
+  border-radius: 26px;
+  border: 1px solid rgba(232, 199, 148, 0.22);
+  background: rgba(10, 14, 25, 0.88);
   backdrop-filter: blur(18px);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52);
+  align-self: start;
+  width: 100%;
+  min-width: 0;
 }
 
 .pluto-app-panel__top {
@@ -585,127 +1248,129 @@
 
 .pluto-ai-badge {
   display: inline-block;
-  margin-bottom: 8px;
-  color: var(--p-accent);
+  margin-bottom: 6px;
+  color: var(--p-accent, #e8c794);
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.14em;
 }
 
-.pluto-ai-panel h2 {
-  margin: 0 0 16px;
+.saturn-proj-detail {
+  animation: jupAppear 240ms ease-out;
+}
+
+.saturn-proj-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.saturn-proj-detail__head h2 {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.4vw, 32px);
+  font-size: clamp(22px, 2.4vw, 30px);
   font-weight: 400;
+  color: #f7f1e6;
 }
 
-.pluto-ai-panel p {
-  margin: 16px 0;
-  color: rgba(244, 241, 234, 0.78);
+.saturn-proj-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.saturn-proj-detail__body {
+  margin: 0 0 18px;
   font-size: 14.5px;
-  line-height: 1.7;
+  line-height: 1.78;
+  color: rgba(244, 241, 234, 0.82);
 }
 
-.pluto-holo-diagram {
-  padding: 12px 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(124, 224, 255, 0.16);
-  background: rgba(4, 9, 18, 0.85);
+.saturn-proj-detail__list {
+  margin: 0 0 20px;
+  padding: 16px 20px 16px 34px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 199, 148, 0.14);
+  background: rgba(6, 9, 17, 0.64);
+  display: grid;
+  gap: 9px;
 }
 
-.pluto-holo-svg {
-  display: block;
-  width: 100%;
-  max-height: 170px;
+.saturn-proj-detail__list li {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: rgba(238, 231, 218, 0.78);
+}
+
+.saturn-proj-detail__list li::marker {
+  color: #e8c794;
+}
+
+@media (max-width: 620px) {
+  .pluto-layout {
+    grid-template-columns: 1fr;
+  }
+  .pluto-rail {
+    position: static;
+  }
+  .pluto-slot-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .pluto-slot-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==========================================================================
-   05 · PULSAR LAYOUT (HANDWRITTEN SIGN-OFF & FREQUENCIES)
+   04 · PLUTO — MINIMAL RESERVED STATE
    ========================================================================== */
-.pulsar-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  gap: clamp(28px, 4vw, 56px);
+.saturn-blank-wrap {
   align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
-.pulsar-quote {
-  margin: 0 0 16px;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 18px;
-  color: var(--p-soft);
-}
-
-.pulsar-manuscript-frame {
-  border-radius: 24px;
-  overflow: hidden;
-  background: #000;
-  border: 1px solid rgba(244, 241, 234, 0.1);
-}
-
-.pulsar-manuscript-video {
-  display: block;
-  width: 100%;
-  max-height: 360px;
-  object-fit: contain;
-}
-
-.pulsar-links {
-  display: grid;
-  gap: 12px;
-}
-
-.pulsar-link-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 15px 20px;
-  border-radius: 18px;
-  border: 1px solid rgba(244, 241, 234, 0.14);
-  background: rgba(14, 16, 26, 0.78);
-  color: var(--ink);
-  text-align: left;
-  transition: border-color 200ms ease, transform 200ms ease;
-}
-
-.pulsar-link-card div {
-  flex: 1;
+.saturn-blank-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  padding: clamp(32px, 5vw, 52px) clamp(28px, 6vw, 64px);
+  border-radius: 24px;
+  border: 1px solid rgba(136, 196, 255, 0.2);
+  background: rgba(8, 13, 24, 0.62);
+  backdrop-filter: blur(14px);
+  max-width: 480px;
 }
 
-.pulsar-link-card strong {
-  font-size: 14px;
-  font-weight: 500;
+.saturn-blank-emblem {
+  width: 112px;
+  height: 68px;
+  margin-bottom: 14px;
 }
 
-.pulsar-link-card small {
-  color: rgba(244, 241, 234, 0.56);
+.saturn-blank-eyebrow {
   font-family: var(--font-mono);
   font-size: 10.5px;
+  letter-spacing: 0.18em;
+  color: rgba(136, 196, 255, 0.78);
+  margin-bottom: 8px;
 }
 
-.pulsar-link-card:hover {
-  border-color: var(--p-soft);
-  transform: translateY(-2px);
+.saturn-blank-title {
+  margin: 0 0 10px;
+  font: 400 clamp(28px, 3vw, 38px)/1.2 Georgia, "Songti SC", SimSun, serif;
+  color: #f4f1ea;
 }
 
-@media (max-width: 980px) {
-  .mars-layout,
-  .saturn-papers-grid,
-  .pluto-layout,
-  .pulsar-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .saturn-medals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .planet-quick-tabs {
-    display: none;
-  }
+.saturn-blank-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(244, 241, 234, 0.64);
 }

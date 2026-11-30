@@ -1,15 +1,16 @@
 import * as THREE from 'three'
 
 /**
- * Sculpted 3D "SS-92 Saturn Clipper" Hero Spacecraft.
+ * Sleek Low-Profile Enclosed "SS-92 Saturn Clipper" Zero-Fuel Starcruiser.
  * Local coordinate convention:
  *   Nose points toward -Z, Stern thrusters at +Z, Dorsal up +Y, Wings along +/-X.
- * Includes:
- *   - Retractable 3-point landing gear struts
- *   - Retractable Port-Forward Boarding Ramp at z = -0.72 (100% clear in front of left wing!)
- *   - Starboard-hinged panoramic crystal canopy + 5 spacious cabin seats
+ * Updated per user feedback:
+ *   - Keeps its signature low-slung aerodynamic lifting-body silhouette ("扁平流线特色")
+ *   - Restores the sleek dark obsidian panoramic canopy dome on top ("飞机上面的黑色部分留下来")
+ *   - Replaces mechanical boarding ladders with a glowing ventral UFO-style starlight
+ *     tractor-beam aperture under the belly so animals float gracefully aboard!
  */
-export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true } = {}) {
+export function createHeroSpacecraft(trackedDisposables) {
   const root = new THREE.Group()
 
   const reg = (item) => {
@@ -19,110 +20,172 @@ export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true }
 
   const hullMat = reg(
     new THREE.MeshStandardMaterial({
-      color: '#f1ede4',
-      roughness: 0.32,
-      metalness: 0.18,
+      color: '#f4f0e8',
+      roughness: 0.25,
+      metalness: 0.24,
+    }),
+  )
+
+  const champagneFairingMat = reg(
+    new THREE.MeshStandardMaterial({
+      color: '#efe3cc',
+      roughness: 0.22,
+      metalness: 0.34,
+    }),
+  )
+
+  // Sleek glossy obsidian-black dorsal canopy ("飞机上面的黑色部分留下来")
+  const blackCanopyMat = reg(
+    new THREE.MeshPhysicalMaterial({
+      color: '#080b13',
+      emissive: '#050914',
+      emissiveIntensity: 0.22,
+      roughness: 0.08,
+      metalness: 0.38,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.95,
     }),
   )
 
   const darkCarbonMat = reg(
     new THREE.MeshStandardMaterial({
-      color: '#2c364f',
-      emissive: '#101726',
-      emissiveIntensity: 0.25,
-      roughness: 0.46,
-      metalness: 0.22,
+      color: '#222a3e',
+      emissive: '#090d18',
+      emissiveIntensity: 0.16,
+      roughness: 0.42,
+      metalness: 0.34,
     }),
   )
 
   const goldTrimMat = reg(
     new THREE.MeshStandardMaterial({
       color: '#e8cfa4',
-      emissive: '#785e37',
-      emissiveIntensity: 0.28,
-      roughness: 0.32,
-      metalness: 0.32,
+      emissive: '#6e5430',
+      emissiveIntensity: 0.24,
+      roughness: 0.26,
+      metalness: 0.52,
     }),
   )
 
   const cyanGlowMat = reg(
     new THREE.MeshStandardMaterial({
-      color: '#8cc8ff',
-      emissive: '#5eaeff',
-      emissiveIntensity: 1.4,
-      roughness: 0.15,
-      metalness: 0.2,
+      color: '#b8deff',
+      emissive: '#66b5ff',
+      emissiveIntensity: 1.45,
+      roughness: 0.14,
+      metalness: 0.22,
     }),
   )
 
-  const canopyGlassMat = reg(
-    new THREE.MeshStandardMaterial({
-      color: '#9ec8ff',
-      emissive: '#1e3a68',
-      emissiveIntensity: 0.35,
+  const emitterCoreMat = reg(
+    new THREE.MeshBasicMaterial({
+      color: '#d8f8ff',
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.06,
-      metalness: 0.25,
-      side: THREE.DoubleSide,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
     }),
   )
 
   // ---------------------------------------------------------------------------
-  // 1. SLEEK AERODYNAMIC TEARDROP FUSELAGE (Nose -> -Z, Stern -> +Z)
+  // 1. LOW-SLUNG LIFTING-BODY FUSELAGE + GLOSSY BLACK DORSAL CANOPY
   // ---------------------------------------------------------------------------
   const profilePts = []
-  const steps = 28
+  const steps = 32
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps
     const radius =
-      Math.sin(Math.pow(t, 0.62) * Math.PI) * 0.56 + (t > 0.75 ? (t - 0.75) * 0.28 : 0)
-    const y = (t - 0.5) * 3.8
-    profilePts.push(new THREE.Vector2(Math.max(0.015, radius), y))
+      Math.sin(Math.pow(t, 0.6) * Math.PI) * 0.58 + (t > 0.74 ? (t - 0.74) * 0.28 : 0)
+    const y = (t - 0.5) * 3.9
+    profilePts.push(new THREE.Vector2(Math.max(0.012, radius), y))
   }
 
-  const latheGeo = reg(new THREE.LatheGeometry(profilePts, 36))
+  const latheGeo = reg(new THREE.LatheGeometry(profilePts, 42))
   latheGeo.rotateX(Math.PI * 0.5)
-  latheGeo.scale(0.94, 0.62, 1.0)
+  latheGeo.scale(0.98, 0.54, 1.0)
 
   const fuselage = new THREE.Mesh(latheGeo, hullMat)
   fuselage.castShadow = true
   fuselage.receiveShadow = true
   root.add(fuselage)
 
+  // Enclosed Glossy Black Obsidian Canopy Dome on the forward upper deck
+  const canopyGeo = reg(new THREE.SphereGeometry(0.405, 38, 24, 0, Math.PI * 2, 0, Math.PI * 0.48))
+  canopyGeo.scale(0.84, 0.42, 2.22)
+  const canopy = new THREE.Mesh(canopyGeo, blackCanopyMat)
+  canopy.position.set(0, 0.155, -0.56)
+  canopy.castShadow = true
+  root.add(canopy)
+
+  // Delicate Champagne-Gold Canopy Rim Collar framing the black canopy
+  const canopyRimGeo = reg(new THREE.TorusGeometry(0.335, 0.014, 10, 48))
+  canopyRimGeo.rotateX(Math.PI * 0.5)
+  canopyRimGeo.scale(1.0, 1.0, 2.62)
+  const canopyRim = new THREE.Mesh(canopyRimGeo, goldTrimMat)
+  canopyRim.position.set(0, 0.175, -0.56)
+  root.add(canopyRim)
+
+  // Subtle Lower Belly Contour
   const bellyGeo = reg(latheGeo.clone())
-  bellyGeo.scale(0.96, 0.52, 0.98)
+  bellyGeo.scale(0.94, 0.44, 0.98)
   const belly = new THREE.Mesh(bellyGeo, darkCarbonMat)
   belly.position.y = -0.09
   root.add(belly)
 
-  const noseConeGeo = reg(new THREE.ConeGeometry(0.14, 0.52, 24))
+  // Ventral UFO-Style Tractor-Beam Portal Emitter under the belly!
+  const bellyEmitterGroup = new THREE.Group()
+  bellyEmitterGroup.position.set(0, -0.24, -0.15)
+  root.add(bellyEmitterGroup)
+
+  const emitterRimGeo = reg(new THREE.TorusGeometry(0.32, 0.024, 12, 36))
+  emitterRimGeo.rotateX(Math.PI * 0.5)
+  bellyEmitterGroup.add(new THREE.Mesh(emitterRimGeo, goldTrimMat))
+
+  const emitterDiskGeo = reg(new THREE.CircleGeometry(0.3, 32))
+  emitterDiskGeo.rotateX(Math.PI * 0.5)
+  const emitterDisk = new THREE.Mesh(emitterDiskGeo, emitterCoreMat)
+  emitterDisk.position.y = -0.008
+  bellyEmitterGroup.add(emitterDisk)
+
+  // Precision Champagne-Gold Nose Cone & Dorsal Spine
+  const noseConeGeo = reg(new THREE.ConeGeometry(0.125, 0.54, 28))
   noseConeGeo.rotateX(-Math.PI * 0.5)
   const noseCone = new THREE.Mesh(noseConeGeo, goldTrimMat)
-  noseCone.position.set(0, -0.01, -2.02)
+  noseCone.position.set(0, -0.008, -2.06)
   root.add(noseCone)
 
-  const spineGeo = reg(new THREE.BoxGeometry(0.06, 0.07, 1.65))
+  const spineGeo = reg(new THREE.BoxGeometry(0.048, 0.052, 1.95))
   const spine = new THREE.Mesh(spineGeo, goldTrimMat)
-  spine.position.set(0, 0.31, 0.72)
+  spine.position.set(0, 0.275, 0.58)
   root.add(spine)
 
+  // Illuminated Flank Portholes
+  ;[-1, 1].forEach((side) => {
+    for (let w = 0; w < 3; w += 1) {
+      const winGeo = reg(new THREE.SphereGeometry(0.032, 12, 10))
+      winGeo.scale(0.35, 0.58, 1.35)
+      const winMesh = new THREE.Mesh(winGeo, cyanGlowMat)
+      winMesh.position.set(side * 0.49, 0.085, -0.28 + w * 0.24)
+      root.add(winMesh)
+    }
+  })
+
   // ---------------------------------------------------------------------------
-  // 2. SWEPT AFT DELTA WINGS (Positioned z > 0.05 so forward cabin z = -0.72 is 100% clear!)
+  // 2. SWEPT AFT DELTA WINGS & TWIN CANTED V-TAILS
   // ---------------------------------------------------------------------------
   const wingShape = new THREE.Shape()
   wingShape.moveTo(0.34, -0.25)
-  wingShape.lineTo(1.88, 0.68)
-  wingShape.lineTo(1.96, 1.12)
+  wingShape.lineTo(1.94, 0.68)
+  wingShape.lineTo(2.02, 1.12)
   wingShape.lineTo(0.42, 1.22)
   wingShape.closePath()
 
   const wingExtrude = reg(
     new THREE.ExtrudeGeometry(wingShape, {
-      depth: 0.055,
+      depth: 0.048,
       bevelEnabled: true,
-      bevelThickness: 0.022,
-      bevelSize: 0.03,
+      bevelThickness: 0.018,
+      bevelSize: 0.028,
       bevelSegments: 3,
     }),
   )
@@ -130,218 +193,90 @@ export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true }
 
   const rightWing = new THREE.Mesh(wingExtrude, hullMat)
   rightWing.position.set(0, -0.02, 0.22)
-  rightWing.rotation.z = -0.05
+  rightWing.rotation.z = -0.04
   rightWing.castShadow = true
   root.add(rightWing)
 
   const leftWing = new THREE.Mesh(wingExtrude, hullMat)
   leftWing.scale.x = -1
   leftWing.position.set(0, -0.02, 0.22)
-  leftWing.rotation.z = 0.05
+  leftWing.rotation.z = 0.04
   leftWing.castShadow = true
   root.add(leftWing)
 
   ;[-1, 1].forEach((side) => {
-    const finGeo = reg(new THREE.BoxGeometry(0.045, 0.44, 0.56))
-    const fin = new THREE.Mesh(finGeo, darkCarbonMat)
-    fin.position.set(side * 1.9, 0.16, 1.08)
+    const finGeo = reg(new THREE.BoxGeometry(0.042, 0.42, 0.56))
+    const fin = new THREE.Mesh(finGeo, champagneFairingMat)
+    fin.position.set(side * 1.96, 0.15, 1.08)
     fin.rotation.z = side * -0.32
     fin.rotation.x = 0.22
     root.add(fin)
 
-    const trimGeo = reg(new THREE.CylinderGeometry(0.02, 0.02, 1.82, 10))
+    const trimGeo = reg(new THREE.CylinderGeometry(0.018, 0.018, 1.86, 10))
     const trim = new THREE.Mesh(trimGeo, goldTrimMat)
-    trim.position.set(side * 1.12, 0.0, 0.42)
+    trim.position.set(side * 1.14, 0.0, 0.42)
     trim.rotation.z = Math.PI * 0.5
     trim.rotation.y = side * -0.54
     root.add(trim)
 
-    const navLightGeo = reg(new THREE.SphereGeometry(0.045, 10, 10))
+    const navLightGeo = reg(new THREE.SphereGeometry(0.04, 10, 10))
     const navMat = reg(
       new THREE.MeshBasicMaterial({
-        color: side > 0 ? '#72d6ff' : '#ff9b73',
+        color: side > 0 ? '#72d6ff' : '#8ee8c8',
       }),
     )
     const nav = new THREE.Mesh(navLightGeo, navMat)
-    nav.position.set(side * 1.96, 0.34, 1.2)
+    nav.position.set(side * 2.02, 0.33, 1.2)
     root.add(nav)
   })
 
-  // Twin Stern Dorsal V-Tails
   ;[-1, 1].forEach((side) => {
     const vTailShape = new THREE.Shape()
     vTailShape.moveTo(0, 0)
     vTailShape.lineTo(0.52, 0)
-    vTailShape.lineTo(0.78, 0.58)
-    vTailShape.lineTo(0.42, 0.6)
+    vTailShape.lineTo(0.78, 0.54)
+    vTailShape.lineTo(0.42, 0.56)
     vTailShape.closePath()
 
     const vTailGeo = reg(
       new THREE.ExtrudeGeometry(vTailShape, {
-        depth: 0.035,
+        depth: 0.032,
         bevelEnabled: true,
-        bevelThickness: 0.012,
-        bevelSize: 0.015,
+        bevelThickness: 0.01,
+        bevelSize: 0.014,
       }),
     )
     vTailGeo.rotateY(-Math.PI * 0.5)
-    const vTail = new THREE.Mesh(vTailGeo, darkCarbonMat)
-    vTail.position.set(side * 0.38, 0.18, 1.08)
-    vTail.rotation.z = side * -0.34
+    const vTail = new THREE.Mesh(vTailGeo, champagneFairingMat)
+    vTail.position.set(side * 0.38, 0.15, 1.08)
+    vTail.rotation.z = side * -0.36
     root.add(vTail)
   })
 
   // ---------------------------------------------------------------------------
-  // 3. SPACIOUS FORWARD CABIN WELL, STARBOARD GULL-WING CANOPY & PORT BOARDING RAMP!
-  // ---------------------------------------------------------------------------
-  const cockpitWellGeo = reg(new THREE.BoxGeometry(0.62, 0.18, 1.16))
-  const cockpitWell = new THREE.Mesh(cockpitWellGeo, darkCarbonMat)
-  cockpitWell.position.set(0, 0.22, -0.62)
-  root.add(cockpitWell)
-
-  // Cabin Coaming Gold Sill
-  const sillGeo = reg(new THREE.BoxGeometry(0.68, 0.04, 1.22))
-  const sill = new THREE.Mesh(sillGeo, goldTrimMat)
-  sill.position.set(0, 0.29, -0.62)
-  root.add(sill)
-
-  // Local seat coordinates inside the forward cabin (z = -1.04 .. -0.22)
-  const cabinSeats = [
-    { x: 0.0, y: 0.28, z: -0.98, color: '#948b87', ears: 'round' }, // Seat 0: Raccoon Captain
-    { x: -0.15, y: 0.28, z: -0.72, color: '#dfa25f', ears: 'point' }, // Seat 1: Shiba
-    { x: 0.15, y: 0.28, z: -0.72, color: '#f3ebe0', ears: 'bunny' }, // Seat 2: Bunny
-    { x: -0.15, y: 0.28, z: -0.42, color: '#6d7591', ears: 'point' }, // Seat 3: Kitten
-    { x: 0.15, y: 0.28, z: -0.42, color: '#d87745', ears: 'point' }, // Seat 4: Fox
-  ]
-
-  const miniCrewGroup = new THREE.Group()
-  root.add(miniCrewGroup)
-  const crewSeatMeshes = []
-
-  cabinSeats.forEach((c) => {
-    const seatAvatar = new THREE.Group()
-    seatAvatar.position.set(c.x, c.y, c.z)
-    seatAvatar.visible = showMiniCrew
-
-    const cMat = reg(new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.8 }))
-    const torsoGeo = reg(new THREE.SphereGeometry(0.088, 12, 10))
-    const torso = new THREE.Mesh(torsoGeo, cMat)
-    torso.position.y = 0.04
-    seatAvatar.add(torso)
-
-    const hGeo = reg(new THREE.SphereGeometry(0.095, 14, 12))
-    const hMesh = new THREE.Mesh(hGeo, cMat)
-    hMesh.position.y = 0.15
-    seatAvatar.add(hMesh)
-
-    ;[-1, 1].forEach((s) => {
-      const eGeo = reg(
-        c.ears === 'bunny'
-          ? new THREE.CapsuleGeometry(0.022, 0.1, 6, 8)
-          : new THREE.ConeGeometry(0.032, 0.075, 10),
-      )
-      const eMesh = new THREE.Mesh(eGeo, cMat)
-      eMesh.position.set(s * 0.055, c.ears === 'bunny' ? 0.27 : 0.23, 0)
-      eMesh.rotation.z = s * -0.2
-      seatAvatar.add(eMesh)
-    })
-
-    miniCrewGroup.add(seatAvatar)
-    crewSeatMeshes.push(seatAvatar)
-  })
-
-  // Starboard-Hinged Gull-Wing Panoramic Canopy (opens to +X so -X port ramp is 100% open!)
-  const canopyHinge = new THREE.Group()
-  canopyHinge.position.set(0.34, 0.3, -0.62)
-  root.add(canopyHinge)
-
-  const canopyGeo = reg(new THREE.SphereGeometry(0.42, 32, 22, 0, Math.PI * 2, 0, Math.PI * 0.52))
-  canopyGeo.scale(0.88, 0.68, 1.92)
-  const canopy = new THREE.Mesh(canopyGeo, canopyGlassMat)
-  canopy.position.set(-0.34, -0.02, 0)
-  canopyHinge.add(canopy)
-
-  const canopyArchGeo = reg(new THREE.TorusGeometry(0.37, 0.018, 10, 32, Math.PI))
-  const canopyArch = new THREE.Mesh(canopyArchGeo, goldTrimMat)
-  canopyArch.position.set(-0.34, 0.0, -0.18)
-  canopyHinge.add(canopyArch)
-
-  // Port-Forward Extendable Boarding Ramp (at z = -0.68, completely in front of left wing!)
-  // Sill at (-0.34, 0.26, -0.68) -> Ground foot at (-1.38, -0.46, -0.68) when ship is at y = 0.46!
-  const rampGroup = new THREE.Group()
-  rampGroup.position.set(-0.34, 0.26, -0.68)
-  rampGroup.visible = false
-  root.add(rampGroup)
-
-  const rampLen = 1.28
-  const rampPlankGeo = reg(new THREE.BoxGeometry(rampLen, 0.032, 0.36))
-  rampPlankGeo.translate(-rampLen * 0.5, 0, 0)
-  const rampPlank = new THREE.Mesh(rampPlankGeo, darkCarbonMat)
-  rampPlank.castShadow = true
-  rampPlank.receiveShadow = true
-  rampGroup.add(rampPlank)
-
-  // Glowing side guide rails on the boarding ramp
-  ;[-0.165, 0.165].forEach((rz) => {
-    const railGeo = reg(new THREE.BoxGeometry(rampLen, 0.022, 0.022))
-    railGeo.translate(-rampLen * 0.5, 0.026, rz)
-    const rail = new THREE.Mesh(railGeo, goldTrimMat)
-    rampGroup.add(rail)
-  })
-
-  // Step treads along the ramp
-  for (let s = 1; s <= 6; s += 1) {
-    const treadGeo = reg(new THREE.BoxGeometry(0.02, 0.012, 0.28))
-    treadGeo.translate((-rampLen / 7) * s, 0.02, 0)
-    rampGroup.add(new THREE.Mesh(treadGeo, cyanGlowMat))
-  }
-  // Angle ramp downward at ~34.5 deg so (-1.05, -0.72, 0) touches y=0 when ship is at y=0.46
-  rampGroup.rotation.z = 0.6
-
-  // Retractable 3-Point Landing Gear Struts
-  const landingGearGroup = new THREE.Group()
-  landingGearGroup.visible = false
-  root.add(landingGearGroup)
-  ;[
-    [0, -0.28, -1.25],
-    [-0.78, -0.22, 0.55],
-    [0.78, -0.22, 0.55],
-  ].forEach(([gx, gy, gz]) => {
-    const strutGeo = reg(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 10))
-    const strut = new THREE.Mesh(strutGeo, darkCarbonMat)
-    strut.position.set(gx, gy - 0.06, gz)
-    landingGearGroup.add(strut)
-
-    const padGeo = reg(new THREE.CylinderGeometry(0.085, 0.095, 0.03, 14))
-    const pad = new THREE.Mesh(padGeo, goldTrimMat)
-    pad.position.set(gx, -0.44, gz)
-    landingGearGroup.add(pad)
-  })
-
-  // ---------------------------------------------------------------------------
-  // 4. SIGNATURE GYROSCOPIC "SATURN-92" WARP RING (Aft z = +0.92)
+  // 3. SIGNATURE GYROSCOPIC "SATURN-92" ZERO-FUEL STARLIGHT RING
   // ---------------------------------------------------------------------------
   const warpRingGroup = new THREE.Group()
   warpRingGroup.position.set(0, 0.02, 0.92)
   warpRingGroup.rotation.x = 0.22
   root.add(warpRingGroup)
 
-  const outerWarpGeo = reg(new THREE.TorusGeometry(1.08, 0.032, 14, 64))
+  const outerWarpGeo = reg(new THREE.TorusGeometry(1.06, 0.03, 14, 64))
   warpRingGroup.add(new THREE.Mesh(outerWarpGeo, goldTrimMat))
 
-  const innerWarpGeo = reg(new THREE.TorusGeometry(0.98, 0.016, 10, 56))
+  const innerWarpGeo = reg(new THREE.TorusGeometry(0.96, 0.015, 10, 56))
   warpRingGroup.add(new THREE.Mesh(innerWarpGeo, cyanGlowMat))
 
   for (let i = 0; i < 4; i += 1) {
     const a = (i * Math.PI) / 2
-    const nodeGeo = reg(new THREE.SphereGeometry(0.055, 12, 10))
+    const nodeGeo = reg(new THREE.SphereGeometry(0.052, 12, 10))
     const node = new THREE.Mesh(nodeGeo, cyanGlowMat)
-    node.position.set(Math.cos(a) * 1.03, Math.sin(a) * 1.03, 0)
+    node.position.set(Math.cos(a) * 1.01, Math.sin(a) * 1.01, 0)
     warpRingGroup.add(node)
   }
 
   // ---------------------------------------------------------------------------
-  // 5. TRIPLE ION-PLASMA ENGINE NACELLES & SHOCK-DIAMOND PLUMES (+Z STERN)
+  // 4. TRIPLE ZERO-FUEL PHOTONIC THRUSTER NACELLES
   // ---------------------------------------------------------------------------
   const plumeOuterMat = reg(
     new THREE.MeshBasicMaterial({
@@ -364,9 +299,9 @@ export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true }
 
   const plumes = []
   const enginePositions = [
-    { x: 0, y: 0.0, z: 1.85, r: 0.24, plumeLen: 2.3 },
-    { x: -0.58, y: -0.02, z: 1.52, r: 0.16, plumeLen: 1.65 },
-    { x: 0.58, y: -0.02, z: 1.52, r: 0.16, plumeLen: 1.65 },
+    { x: 0, y: 0.0, z: 1.85, r: 0.23, plumeLen: 2.3 },
+    { x: -0.58, y: -0.02, z: 1.52, r: 0.155, plumeLen: 1.65 },
+    { x: 0.58, y: -0.02, z: 1.52, r: 0.155, plumeLen: 1.65 },
   ]
 
   enginePositions.forEach((ep) => {
@@ -410,16 +345,16 @@ export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true }
   return {
     group: root,
     warpRingGroup,
-    canopyHinge,
-    rampGroup,
-    landingGearGroup,
-    miniCrewGroup,
-    crewSeatMeshes,
-    cabinSeats,
+    bellyEmitterGroup,
     plumes,
     engineLight,
+    setTractorEmitter(power = 0) {
+      const p = Math.max(0, Math.min(1.5, power))
+      emitterCoreMat.opacity = 0.22 + p * 0.78
+      emitterDisk.scale.setScalar(0.85 + p * 0.32)
+    },
     setThrottle(power = 1, timeSec = 0) {
-      const flicker = 0.9 + Math.sin(timeSec * 46) * 0.1
+      const flicker = 0.92 + Math.sin(timeSec * 36) * 0.08
       const p = Math.max(0, power)
       plumeOuterMat.opacity = Math.min(0.88, p * 0.78) * flicker
       plumeCoreMat.opacity = Math.min(1, p * 0.96) * flicker
@@ -427,7 +362,7 @@ export function createHeroSpacecraft(trackedDisposables, { showMiniCrew = true }
         const s = Math.max(0.01, (0.35 + p * 0.85) * (idx === 0 ? flicker : 2 - flicker))
         pl.scale.set(1, 1, s)
       })
-      engineLight.intensity = p * 5.5
+      engineLight.intensity = p * 5.2
       warpRingGroup.rotation.z = timeSec * (0.9 + p * 1.1)
     },
   }

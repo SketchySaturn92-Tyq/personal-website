@@ -2,26 +2,31 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ArrowRight } from 'lucide-react'
 import { createHeroSpacecraft } from './HeroSpacecraft'
+import {
+  buildFullSolarSystemOrrery,
+  createRealisticStarfield,
+  preloadPrimaryPlanetTextures,
+} from './RealisticCosmos'
 import './OpeningMotion.css'
 
-// 8.6s Realistic Zero-Clipping Boarding & Liftoff Sequence:
-// 0.00 - 0.24 (0.0s - 2.1s): 5 scaled woodland animals stroll across "SketchySaturn92", SS-92 lands on 3-point gear
-// 0.24 - 0.34 (2.1s - 2.9s): Starboard gull-wing canopy opens & illuminated port-forward ramp extends to floor
-// 0.34 - 0.70 (2.9s - 6.0s): Animals line up in single-file queue & physically walk up the ramp into their 5 cabin seats!
-// 0.70 - 1.00 (6.0s - 8.6s): Ramp retracts, canopy locks, gear tucks, triple ion thrusters ignite & SS-92 climbs into the Galaxy!
-const TOTAL_DURATION_MS = 8600
+// 13.2s Pure Visual Opening Sequence (Zero meta-explanatory HUD text!):
+// 1. 5 woodland animals wander casually in scattered positions (NOT lined up in a queue!)
+// 2. SS-92's silhouette shadow sweeps over the floor & hovers overhead
+// 3. Wide UFO starlight beam shines down and lifts multiple animals up TOGETHER simultaneously!
+// 4. SS-92 glides SLOWLY and gracefully outward from Earth across the Full Solar System Planar Map!
+const TOTAL_DURATION_MS = 13200
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
 const phase = (p, start, end) => clamp((p - start) / (end - start))
 const lerp = (a, b, t) => a + (b - a) * t
 
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3)
-const easeInCubic = (x) => x * x * x
+const easeOutQuart = (x) => 1 - Math.pow(1 - x, 4)
 const easeInOutCubic = (x) =>
   x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
 
 function buildFloorTextures(maxAnisotropy = 4) {
-  const size = 2048
+  const size = 1024
   const colorCanvas = document.createElement('canvas')
   colorCanvas.width = size
   colorCanvas.height = size
@@ -35,8 +40,8 @@ function buildFloorTextures(maxAnisotropy = 4) {
     size * 0.5,
     size * 0.54,
   )
-  baseGrad.addColorStop(0, '#33394f')
-  baseGrad.addColorStop(0.45, '#252a3c')
+  baseGrad.addColorStop(0, '#363d55')
+  baseGrad.addColorStop(0.45, '#262b3e')
   baseGrad.addColorStop(0.78, '#141824')
   baseGrad.addColorStop(1, '#04060c')
   ctx.fillStyle = baseGrad
@@ -52,7 +57,7 @@ function buildFloorTextures(maxAnisotropy = 4) {
   )
   warmWash.addColorStop(0, 'rgba(229, 201, 155, 0.24)')
   warmWash.addColorStop(0.42, 'rgba(138, 180, 248, 0.12)')
-  warmWash.addColorStop(0.72, 'rgba(157, 134, 233, 0.08)')
+  warmWash.addColorStop(0.72, 'rgba(142, 232, 200, 0.06)')
   warmWash.addColorStop(1, 'rgba(4, 6, 12, 0)')
   ctx.fillStyle = warmWash
   ctx.fillRect(0, 0, size, size)
@@ -61,9 +66,9 @@ function buildFloorTextures(maxAnisotropy = 4) {
   ctx.translate(size * 0.5, size * 0.5)
   ctx.rotate(-0.34)
   const shafts = [
-    { y: -320, h: 190, alpha: 0.15, tint: '245, 221, 182' },
+    { y: -320, h: 190, alpha: 0.14, tint: '245, 221, 182' },
     { y: -20, h: 265, alpha: 0.2, tint: '248, 228, 194' },
-    { y: 285, h: 170, alpha: 0.12, tint: '162, 196, 250' },
+    { y: 285, h: 170, alpha: 0.11, tint: '162, 196, 250' },
   ]
   shafts.forEach((s) => {
     const sg = ctx.createLinearGradient(0, s.y - s.h * 0.5, 0, s.y + s.h * 0.5)
@@ -74,16 +79,6 @@ function buildFloorTextures(maxAnisotropy = 4) {
     ctx.fillStyle = sg
     ctx.fillRect(-size, s.y - s.h * 0.5, size * 2, s.h)
   })
-  ctx.restore()
-
-  ctx.save()
-  ctx.translate(size * 0.5, size * 0.5)
-  ctx.strokeStyle = 'rgba(229, 201, 155, 0.22)'
-  ctx.lineWidth = 2
-  ctx.setLineDash([14, 10])
-  ctx.beginPath()
-  ctx.arc(0, 0, 220, 0, Math.PI * 2)
-  ctx.stroke()
   ctx.restore()
 
   const colorTex = new THREE.CanvasTexture(colorCanvas)
@@ -106,51 +101,38 @@ function buildInscriptionTextures(inscription = 'SketchySaturn92', maxAnisotropy
   emissiveCanvas.height = h
   const eCtx = emissiveCanvas.getContext('2d')
 
-  const draw = () => {
-    ctx.clearRect(0, 0, w, h)
-    eCtx.clearRect(0, 0, w, h)
+  const fontFamily = '"Cormorant Garamond", "Instrument Serif", Georgia, serif'
 
-    const fontFamily = '"Cormorant Garamond", "Instrument Serif", Georgia, serif'
+  ctx.save()
+  ctx.translate(w * 0.5, h * 0.5)
+  ctx.scale(1, 1.42)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'
+  ctx.font = `500 206px ${fontFamily}`
 
-    ctx.save()
-    ctx.translate(w * 0.5, h * 0.47)
-    ctx.scale(1, 1.42)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
+  ctx.fillStyle = 'rgba(6, 7, 12, 0.78)'
+  ctx.fillText(inscription, 0, 6)
 
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'
-    ctx.font = `500 206px ${fontFamily}`
+  const textGrad = ctx.createLinearGradient(-780, -70, 780, 70)
+  textGrad.addColorStop(0, '#e5c99b')
+  textGrad.addColorStop(0.46, '#f8efe0')
+  textGrad.addColorStop(0.78, '#e8cfa4')
+  textGrad.addColorStop(1, '#a8c6fa')
+  ctx.fillStyle = textGrad
+  ctx.fillText(inscription, 0, 0)
+  ctx.restore()
 
-    ctx.fillStyle = 'rgba(6, 7, 12, 0.78)'
-    ctx.fillText(inscription, 0, 6)
-
-    const textGrad = ctx.createLinearGradient(-780, -70, 780, 70)
-    textGrad.addColorStop(0, '#e5c99b')
-    textGrad.addColorStop(0.46, '#f8efe0')
-    textGrad.addColorStop(0.78, '#e8cfa4')
-    textGrad.addColorStop(1, '#a8c6fa')
-    ctx.fillStyle = textGrad
-    ctx.fillText(inscription, 0, 0)
-
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '15px'
-    ctx.font = '400 26px "DM Mono", monospace'
-    ctx.fillStyle = 'rgba(229, 201, 155, 0.52)'
-    ctx.fillText('STARPORT · SS-92 SATURN CLIPPER', 0, 134)
-    ctx.restore()
-
-    eCtx.save()
-    eCtx.translate(w * 0.5, h * 0.47)
-    eCtx.scale(1, 1.42)
-    eCtx.textAlign = 'center'
-    eCtx.textBaseline = 'middle'
-    if ('letterSpacing' in eCtx) eCtx.letterSpacing = '6px'
-    eCtx.font = `500 206px ${fontFamily}`
-    eCtx.fillStyle = '#f5dfb8'
-    eCtx.fillText(inscription, 0, 0)
-    eCtx.restore()
-  }
-
-  draw()
+  eCtx.save()
+  eCtx.translate(w * 0.5, h * 0.5)
+  eCtx.scale(1, 1.42)
+  eCtx.textAlign = 'center'
+  eCtx.textBaseline = 'middle'
+  if ('letterSpacing' in eCtx) eCtx.letterSpacing = '6px'
+  eCtx.font = `500 206px ${fontFamily}`
+  eCtx.fillStyle = '#f5dfb8'
+  eCtx.fillText(inscription, 0, 0)
+  eCtx.restore()
 
   const colorTex = new THREE.CanvasTexture(colorCanvas)
   colorTex.colorSpace = THREE.SRGBColorSpace
@@ -160,15 +142,102 @@ function buildInscriptionTextures(inscription = 'SketchySaturn92', maxAnisotropy
   emissiveTex.colorSpace = THREE.SRGBColorSpace
   emissiveTex.anisotropy = maxAnisotropy
 
-  return {
-    colorTex,
-    emissiveTex,
-    refresh: () => {
-      draw()
-      colorTex.needsUpdate = true
-      emissiveTex.needsUpdate = true
-    },
-  }
+  return { colorTex, emissiveTex }
+}
+
+function buildSpacecraftGroundShadowTexture() {
+  const size = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+
+  ctx.clearRect(0, 0, size, size)
+  ctx.save()
+  ctx.translate(size * 0.5, size * 0.5)
+
+  const penumbra = ctx.createRadialGradient(0, 8, 16, 0, 8, 225)
+  penumbra.addColorStop(0, 'rgba(2, 4, 10, 0.62)')
+  penumbra.addColorStop(0.58, 'rgba(2, 4, 10, 0.30)')
+  penumbra.addColorStop(1, 'rgba(2, 4, 10, 0)')
+  ctx.fillStyle = penumbra
+  ctx.beginPath()
+  ctx.arc(0, 8, 225, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.filter = 'blur(9px)'
+  ctx.fillStyle = 'rgba(2, 3, 8, 0.88)'
+
+  ctx.beginPath()
+  ctx.moveTo(0, -182)
+  ctx.quadraticCurveTo(38, -105, 44, -10)
+  ctx.lineTo(186, 62)
+  ctx.lineTo(192, 102)
+  ctx.lineTo(48, 112)
+  ctx.lineTo(58, 156)
+  ctx.lineTo(0, 146)
+  ctx.lineTo(-58, 156)
+  ctx.lineTo(-48, 112)
+  ctx.lineTo(-192, 102)
+  ctx.lineTo(-186, 62)
+  ctx.lineTo(-44, -10)
+  ctx.quadraticCurveTo(-38, -105, 0, -182)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.strokeStyle = 'rgba(2, 3, 8, 0.65)'
+  ctx.lineWidth = 14
+  ctx.beginPath()
+  ctx.ellipse(0, 74, 96, 36, 0, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.restore()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+function buildTractorBeamConeTexture() {
+  const w = 128
+  const h = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+
+  const grad = ctx.createLinearGradient(0, 0, 0, h)
+  grad.addColorStop(0.0, 'rgba(226, 250, 255, 0.88)')
+  grad.addColorStop(0.22, 'rgba(154, 232, 255, 0.48)')
+  grad.addColorStop(0.68, 'rgba(142, 232, 200, 0.24)')
+  grad.addColorStop(0.94, 'rgba(229, 201, 155, 0.12)')
+  grad.addColorStop(1.0, 'rgba(229, 201, 155, 0.0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  return tex
+}
+
+function buildGroundSpotlightTexture() {
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+
+  const g = ctx.createRadialGradient(size * 0.5, size * 0.5, 4, size * 0.5, size * 0.5, size * 0.49)
+  g.addColorStop(0.0, 'rgba(255, 252, 240, 0.88)')
+  g.addColorStop(0.35, 'rgba(158, 240, 255, 0.52)')
+  g.addColorStop(0.7, 'rgba(142, 232, 200, 0.20)')
+  g.addColorStop(1.0, 'rgba(142, 232, 200, 0.0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
 }
 
 function createClayAnimal(spec, trackedDisposables) {
@@ -380,7 +449,7 @@ function createClayAnimal(spec, trackedDisposables) {
     tailPivot.add(puff)
   }
 
-  root.scale.setScalar(spec.scale || 0.56)
+  root.scale.setScalar(spec.scale || 0.55)
 
   return {
     group: root,
@@ -399,8 +468,6 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
   const stageRef = useRef(null)
   const webglWrapRef = useRef(null)
   const hudRef = useRef(null)
-  const hudFillRef = useRef(null)
-  const hudCodeRef = useRef(null)
 
   const speedRef = useRef(1)
   const portalNotifiedRef = useRef(false)
@@ -423,7 +490,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
 
     let width = window.innerWidth
     let height = window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.35)
 
     let renderer
     try {
@@ -446,162 +513,253 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     wrap.appendChild(renderer.domElement)
+    wrap.style.opacity = '1'
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#04060d')
-    scene.fog = new THREE.FogExp2('#04060d', 0.022)
+    scene.background = new THREE.Color('#02040a')
+    scene.fog = new THREE.FogExp2('#02040a', 0.008)
 
-    const camera = new THREE.PerspectiveCamera(28, width / height, 0.1, 160)
+    const camera = new THREE.PerspectiveCamera(28, width / height, 0.1, 320)
     camera.position.set(0, 9.2, 12.0)
     camera.lookAt(0, 0.25, 0.1)
 
     const trackedDisposables = []
+    const reg = (item) => {
+      trackedDisposables.push(item)
+      return item
+    }
 
-    const hemiLight = new THREE.HemisphereLight('#cfe0ff', '#1a1524', 1.25)
-    scene.add(hemiLight)
+    scene.add(new THREE.HemisphereLight('#cfe0ff', '#161422', 1.15))
 
-    const keyLight = new THREE.DirectionalLight('#fff1d8', 2.45)
-    keyLight.position.set(8.4, 12.5, -2.4)
+    const keyLight = new THREE.DirectionalLight('#fff2dc', 2.45)
+    keyLight.position.set(6.4, 14.5, -1.8)
     keyLight.castShadow = true
-    keyLight.shadow.mapSize.width = 2048
-    keyLight.shadow.mapSize.height = 2048
+    keyLight.shadow.mapSize.width = 1024
+    keyLight.shadow.mapSize.height = 1024
     keyLight.shadow.camera.near = 2
-    keyLight.shadow.camera.far = 36
+    keyLight.shadow.camera.far = 38
     const shadowBound = 8.5
     keyLight.shadow.camera.left = -shadowBound
     keyLight.shadow.camera.right = shadowBound
     keyLight.shadow.camera.top = shadowBound
     keyLight.shadow.camera.bottom = -shadowBound
-    keyLight.shadow.bias = -0.0005
-    keyLight.shadow.radius = 4.5
+    keyLight.shadow.bias = -0.0006
+    keyLight.shadow.radius = 4.0
     scene.add(keyLight)
 
     const rimLight = new THREE.DirectionalLight('#7db4ff', 0.85)
     rimLight.position.set(-7.5, 6.0, 4.0)
     scene.add(rimLight)
 
+    // -------------------------------------------------------------------------
+    // STARPORT GALLERY GROUP
+    // -------------------------------------------------------------------------
+    const starportGroup = new THREE.Group()
+    scene.add(starportGroup)
+
     const maxAniso = renderer.capabilities.getMaxAnisotropy()
-    const floorColorTex = buildFloorTextures(maxAniso)
+    const floorColorTex = reg(buildFloorTextures(maxAniso))
     const inscriptionTextures = buildInscriptionTextures('SketchySaturn92', maxAniso)
-    trackedDisposables.push(
-      floorColorTex,
-      inscriptionTextures.colorTex,
-      inscriptionTextures.emissiveTex,
+    reg(inscriptionTextures.colorTex)
+    reg(inscriptionTextures.emissiveTex)
+
+    const floorGeo = reg(new THREE.PlaneGeometry(28, 28))
+    const floorMat = reg(
+      new THREE.MeshStandardMaterial({
+        map: floorColorTex,
+        roughness: 0.88,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 1,
+      }),
     )
-
-    let unmounted = false
-    if (document.fonts?.load) {
-      Promise.all([
-        document.fonts.load('500 180px "Cormorant Garamond"'),
-        document.fonts.load('400 28px "DM Mono"'),
-      ])
-        .then(() => {
-          if (!unmounted) inscriptionTextures.refresh()
-        })
-        .catch(() => {})
-    }
-
-    const floorGeo = new THREE.PlaneGeometry(28, 28)
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: floorColorTex,
-      roughness: 0.88,
-      metalness: 0.05,
-    })
-    trackedDisposables.push(floorGeo, floorMat)
-
     const floorMesh = new THREE.Mesh(floorGeo, floorMat)
     floorMesh.rotation.x = -Math.PI * 0.5
     floorMesh.receiveShadow = true
-    scene.add(floorMesh)
+    starportGroup.add(floorMesh)
 
-    const inlayGeo = new THREE.PlaneGeometry(6.8, 3.4)
-    const inlayMat = new THREE.MeshStandardMaterial({
-      map: inscriptionTextures.colorTex,
-      emissiveMap: inscriptionTextures.emissiveTex,
-      emissive: new THREE.Color('#f5dfb8'),
-      emissiveIntensity: 0.28,
-      transparent: true,
-      roughness: 0.62,
-      metalness: 0.18,
-      depthWrite: false,
-    })
-    trackedDisposables.push(inlayGeo, inlayMat)
-
+    const inlayGeo = reg(new THREE.PlaneGeometry(6.8, 3.4))
+    const inlayMat = reg(
+      new THREE.MeshStandardMaterial({
+        map: inscriptionTextures.colorTex,
+        emissiveMap: inscriptionTextures.emissiveTex,
+        emissive: new THREE.Color('#f5dfb8'),
+        emissiveIntensity: 0.28,
+        transparent: true,
+        opacity: 1,
+        roughness: 0.62,
+        metalness: 0.18,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    )
     const inlayMesh = new THREE.Mesh(inlayGeo, inlayMat)
     inlayMesh.rotation.x = -Math.PI * 0.5
-    inlayMesh.position.set(0, 0.006, 0.25)
-    inlayMesh.receiveShadow = true
-    scene.add(inlayMesh)
+    inlayMesh.position.set(0, 0.012, 0.25)
+    inlayMesh.receiveShadow = false
+    starportGroup.add(inlayMesh)
 
-    // Galactic Starfield high above for smooth warp transition
-    const spaceStarsCount = 950
-    const starPositions = new Float32Array(spaceStarsCount * 3)
-    for (let i = 0; i < spaceStarsCount; i += 1) {
-      starPositions[i * 3] = (Math.random() - 0.5) * 80
-      starPositions[i * 3 + 1] = 2 + Math.random() * 58
-      starPositions[i * 3 + 2] = -65 + Math.random() * 72
+    // -------------------------------------------------------------------------
+    // WIDE SPACECRAFT SHADOW + WIDE UFO TRACTOR BEAM FOR SIMULTANEOUS UPLIFT!
+    // ("开头小动物不需要去排好队，可以零散在各个地方，可以同时去吸收几个一起上去")
+    // -------------------------------------------------------------------------
+    const BEAM_GROUND_X = 0.0
+    const BEAM_GROUND_Z = 0.25
+    const SHIP_HOVER_X = 0.0
+    const SHIP_HOVER_Y = 3.85
+    const SHIP_HOVER_Z = 0.38
+    const SHIP_HOVER_YAW = 0.14
+    const SHIP_SCALE = 1.44
+
+    const shadowTex = reg(buildSpacecraftGroundShadowTexture())
+    const shadowMat = reg(
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    )
+    const shipShadowMesh = new THREE.Mesh(reg(new THREE.PlaneGeometry(7.8, 7.8)), shadowMat)
+    shipShadowMesh.rotation.x = -Math.PI * 0.5
+    shipShadowMesh.position.set(BEAM_GROUND_X, 0.018, BEAM_GROUND_Z)
+    starportGroup.add(shipShadowMesh)
+
+    const tractorBeamGroup = new THREE.Group()
+    tractorBeamGroup.position.set(BEAM_GROUND_X, 0, BEAM_GROUND_Z)
+    tractorBeamGroup.visible = false
+    starportGroup.add(tractorBeamGroup)
+
+    const beamTex = reg(buildTractorBeamConeTexture())
+    const BEAM_HEIGHT = 3.52
+
+    // Wide UFO light cone spanning all scattered animals at once!
+    const outerConeGeo = reg(new THREE.CylinderGeometry(0.36, 2.35, BEAM_HEIGHT, 48, 1, true))
+    outerConeGeo.translate(0, BEAM_HEIGHT * 0.5, 0)
+    const outerConeMat = reg(
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        color: '#a8ecff',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    const outerConeMesh = new THREE.Mesh(outerConeGeo, outerConeMat)
+    tractorBeamGroup.add(outerConeMesh)
+
+    const innerConeGeo = reg(new THREE.CylinderGeometry(0.18, 1.35, BEAM_HEIGHT, 36, 1, true))
+    innerConeGeo.translate(0, BEAM_HEIGHT * 0.5, 0)
+    const innerConeMat = reg(
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        color: '#fff6dc',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    const innerConeMesh = new THREE.Mesh(innerConeGeo, innerConeMat)
+    tractorBeamGroup.add(innerConeMesh)
+
+    const spotPoolTex = reg(buildGroundSpotlightTexture())
+    const spotPoolMat = reg(
+      new THREE.MeshBasicMaterial({
+        map: spotPoolTex,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    const spotPoolMesh = new THREE.Mesh(reg(new THREE.PlaneGeometry(5.2, 5.2)), spotPoolMat)
+    spotPoolMesh.rotation.x = -Math.PI * 0.5
+    spotPoolMesh.position.y = 0.024
+    tractorBeamGroup.add(spotPoolMesh)
+
+    const moteCount = 64
+    const motePos = new Float32Array(moteCount * 3)
+    const moteSeeds = new Float32Array(moteCount * 3)
+    for (let i = 0; i < moteCount; i += 1) {
+      moteSeeds[i * 3] = Math.random() * Math.PI * 2
+      moteSeeds[i * 3 + 1] = 0.12 + Math.random() * 0.84
+      moteSeeds[i * 3 + 2] = Math.random()
     }
-    const starGeo = new THREE.BufferGeometry()
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
-    const starMat = new THREE.PointsMaterial({
-      color: '#f4efe6',
-      size: 0.14,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+    const moteGeo = reg(new THREE.BufferGeometry())
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3))
+    const moteMat = reg(
+      new THREE.PointsMaterial({
+        color: '#dffaff',
+        size: 0.065,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    const motePoints = new THREE.Points(moteGeo, moteMat)
+    tractorBeamGroup.add(motePoints)
+
+    const beamPointLight = new THREE.PointLight('#9eeeff', 0, 10.0)
+    beamPointLight.position.set(0, 1.5, 0)
+    tractorBeamGroup.add(beamPointLight)
+
+    // -------------------------------------------------------------------------
+    // FULL SOLAR SYSTEM PLANAR ORRERY
+    // -------------------------------------------------------------------------
+    const CHART_BASE_Y = 32.0
+    const CHART_BASE_Z = -18.0
+    const solarSystemStage = new THREE.Group()
+    solarSystemStage.position.set(0, CHART_BASE_Y, CHART_BASE_Z)
+    solarSystemStage.visible = false
+    scene.add(solarSystemStage)
+
+    const starfield = createRealisticStarfield(reg, {
+      count: 7200,
+      zMin: -130,
+      zMax: 85,
+      spreadX: 195,
+      spreadY: 120,
+      pixelRatio: dpr,
     })
-    trackedDisposables.push(starGeo, starMat)
-    scene.add(new THREE.Points(starGeo, starMat))
+    starfield.material.uniforms.uOpacity.value = 0
+    solarSystemStage.add(starfield.points)
 
-    // -------------------------------------------------------------------------
-    // MAJESTIC SCALED-UP SS-92 SATURN CLIPPER (scale = 1.48, parked cleanly!)
-    // At scale 1.48 and yaw = 0.26 (nose angled slightly front-left so camera sees the port boarding ramp clearly!):
-    // Landing gear pads sit at local y = -0.455 -> world y = 0 when ship.position.y = 0.67!
-    // -------------------------------------------------------------------------
-    const SHIP_SCALE = 1.48
-    const SHIP_PARK_X = 0.65
-    const SHIP_PARK_Y = 0.67
-    const SHIP_PARK_Z = -0.15
-    const SHIP_PARK_YAW = 0.24
+    // Defer building the 10-planet Orrery until 160ms after Frame 0 so initial webpage paint is instant!
+    let fullOrrery = null
+    const ensureFullOrrery = () => {
+      if (!fullOrrery) {
+        fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
+        solarSystemStage.add(fullOrrery.group)
+        preloadPrimaryPlanetTextures()
+      }
+      return fullOrrery
+    }
+    const warmupTimer = window.setTimeout(() => {
+      ensureFullOrrery()
+    }, 160)
 
-    const starship = createHeroSpacecraft(trackedDisposables, { showMiniCrew: false })
+    const starship = createHeroSpacecraft(trackedDisposables)
     starship.group.scale.setScalar(SHIP_SCALE)
-    starship.landingGearGroup.visible = true
-    starship.rampGroup.visible = true
-    starship.rampGroup.scale.set(0.01, 1, 1)
+    starship.group.visible = false
     scene.add(starship.group)
 
-    // Helper to convert Starship local coordinates (when parked) to exact World coordinates!
-    const parkedMatrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(SHIP_PARK_X, SHIP_PARK_Y, SHIP_PARK_Z),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, SHIP_PARK_YAW, 0)),
-      new THREE.Vector3(SHIP_SCALE, SHIP_SCALE, SHIP_SCALE),
-    )
-    const toWorldParked = (lx, ly, lz) =>
-      new THREE.Vector3(lx, ly, lz).applyMatrix4(parkedMatrix)
-
-    // Exact Ramp Foot & Ramp Top Sill in World Coordinates (100% clear of wings, fins, and warp ring!)
-    const worldRampSill = toWorldParked(-0.34, 0.28, -0.68)
-    const worldRampFoot = toWorldParked(-1.42, -0.455, -0.68)
-    worldRampFoot.y = 0
-
-    // Ordered Queue Waiting Spots outside the Ramp Foot on the port-front floor (angled forward away from wing!)
-    const queueDir = new THREE.Vector3()
-      .subVectors(worldRampFoot, worldRampSill)
-      .setY(0)
-      .normalize()
-      .add(new THREE.Vector3(-0.2, 0, -0.58))
-      .normalize()
-
-    // Five Realistic Pet-Scaled Clay Animals (scale = 0.54, ~1/3 ship width -> zero clipping!)
+    // Scattered natural positions around the starport floor (NO queue!)
     const animalSpecs = [
       {
         species: 'raccoon',
-        startX: -1.45,
-        startZ: 1.95,
+        startX: 2.35,
+        startZ: 1.45,
+        roamX: 1.05,
+        roamZ: 0.65,
+        liftDelay: 0.0,
         strideFreq: 8.2,
-        strideAmp: 0.45,
+        strideAmp: 0.42,
         tailFreq: 5.8,
         tailAmp: 0.28,
         phaseOffset: 0.1,
@@ -609,14 +767,17 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         cream: '#f6f0e6',
         dark: '#2b262c',
         accent: '#84b0f6',
-        scale: 0.56,
+        scale: 0.55,
       },
       {
         species: 'shiba',
-        startX: -3.25,
-        startZ: 0.25,
+        startX: -0.45,
+        startZ: 2.35,
+        roamX: -0.18,
+        roamZ: 1.25,
+        liftDelay: 0.025,
         strideFreq: 8.6,
-        strideAmp: 0.46,
+        strideAmp: 0.44,
         tailFreq: 9.0,
         tailAmp: 0.32,
         phaseOffset: 1.1,
@@ -624,13 +785,16 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         cream: '#f7f0e4',
         accent: '#d9725b',
         whitePaws: true,
-        scale: 0.54,
+        scale: 0.53,
       },
       {
         species: 'bunny',
-        startX: -2.55,
-        startZ: 2.55,
-        strideFreq: 7.4,
+        startX: -2.25,
+        startZ: 1.55,
+        roamX: -1.18,
+        roamZ: 0.72,
+        liftDelay: 0.012,
+        strideFreq: 7.6,
         strideAmp: 0.36,
         tailFreq: 6.0,
         tailAmp: 0.16,
@@ -639,13 +803,16 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         cream: '#fbf7f0',
         innerEar: '#e4b3ac',
         accent: '#75b0e8',
-        scale: 0.54,
+        scale: 0.53,
       },
       {
         species: 'cat',
-        startX: -3.65,
-        startZ: 1.65,
-        strideFreq: 7.8,
+        startX: -1.95,
+        startZ: -0.95,
+        roamX: -0.92,
+        roamZ: -0.32,
+        liftDelay: 0.042,
+        strideFreq: 8.0,
         strideAmp: 0.38,
         tailFreq: 3.6,
         tailAmp: 0.34,
@@ -655,42 +822,33 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         cream: '#f8f5ef',
         accent: '#e5c99b',
         whitePaws: true,
-        scale: 0.53,
+        scale: 0.52,
       },
       {
         species: 'fox',
-        startX: -2.65,
-        startZ: -1.65,
-        strideFreq: 8.0,
-        strideAmp: 0.44,
+        startX: 1.85,
+        startZ: -0.85,
+        roamX: 0.88,
+        roamZ: -0.24,
+        liftDelay: 0.032,
+        strideFreq: 8.2,
+        strideAmp: 0.42,
         tailFreq: 4.6,
         tailAmp: 0.26,
         phaseOffset: 2.7,
         fur: '#d87745',
         cream: '#f7f1ea',
         dark: '#262126',
-        accent: '#9d86e9',
-        scale: 0.54,
+        accent: '#8ee8c8',
+        scale: 0.53,
       },
     ]
 
-    const animals = animalSpecs.map((spec, idx) => {
+    const animals = animalSpecs.map((spec) => {
       const a = createClayAnimal(spec, trackedDisposables)
       a.group.position.set(spec.startX, 0, spec.startZ)
-
-      // Precompute each animal's neat single-file queue spot outside the ramp foot, and exact cabin seat!
-      const qDist = 0.42 + idx * 0.58
-      const lateralFan = (idx - 2) * 0.16
-      const queueSpot = worldRampFoot
-        .clone()
-        .addScaledVector(queueDir, qDist)
-        .add(new THREE.Vector3(-queueDir.z * lateralFan, 0, queueDir.x * lateralFan))
-
-      const seatSpec = starship.cabinSeats[idx]
-      const worldSeat = toWorldParked(seatSpec.x, seatSpec.y, seatSpec.z)
-
-      scene.add(a.group)
-      return { ...a, queueSpot, worldSeat }
+      starportGroup.add(a.group)
+      return a
     })
 
     const handleResize = () => {
@@ -707,182 +865,267 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     let elapsed = 0
     let passthroughApplied = false
     const tmpPos = new THREE.Vector3()
-    const tmpNext = new THREE.Vector3()
+    const earthWorldPos = new THREE.Vector3()
+    const marsWorldPos = new THREE.Vector3()
 
     const renderFrame = (now) => {
-      const dt = Math.min(64, Math.max(0, now - lastTime))
+      const dt = Math.min(50, Math.max(0, now - lastTime))
       lastTime = now
       elapsed += dt * speedRef.current
 
       const p = clamp(elapsed / TOTAL_DURATION_MS, 0, 1)
       const timeSec = elapsed * 0.001
 
-      if (!portalNotifiedRef.current && p >= 0.84) {
+      if (!portalNotifiedRef.current && p >= 0.91) {
         portalNotifiedRef.current = true
         callbacksRef.current.onPortalOpen?.()
       }
 
-      if (!passthroughApplied && p >= 0.88) {
+      if (!passthroughApplied && p >= 0.94) {
         passthroughApplied = true
         stage.classList.add('is-passthrough')
       }
 
-      wrap.style.opacity = String(easeOutCubic(phase(p, 0, 0.05)))
+      // Solar System Planar Map now gets a generous, unhurried 5.3-second window (p = 0.60..1.00)!
+      const chartReveal = easeOutCubic(phase(p, 0.6, 0.69))
+      solarSystemStage.visible = chartReveal > 0.01
+      if (p >= 0.52 || solarSystemStage.visible) {
+        const orrery = ensureFullOrrery()
+        if (solarSystemStage.visible) {
+          starfield.material.uniforms.uTime.value = timeSec
+          starfield.material.uniforms.uOpacity.value = chartReveal
+          orrery.update(timeSec, chartReveal)
+        } else {
+          orrery.update(timeSec, 0)
+        }
+        orrery.getPlanetWorldPos('earth', earthWorldPos)
+        orrery.getPlanetWorldPos('mars', marsWorldPos)
+      }
 
       // -----------------------------------------------------------------------
-      // 1. STARSHIP TOUCHDOWN -> RAMP & CANOPY DEPLOY -> SEAL -> LIFTOFF!
+      // SPACECRAFT HOVER & SLOW, SERENE PLANAR SOLAR SYSTEM GLIDE
+      // ("飞机在星轨平面的移动可以不要那么快，慢一点")
       // -----------------------------------------------------------------------
-      const touchDown = easeOutCubic(phase(p, 0.04, 0.25))
-      const liftoff = easeInCubic(phase(p, 0.75, 1.0))
+      const shadowArrive = easeOutCubic(phase(p, 0.12, 0.27))
+      const hoverArrive = easeOutQuart(phase(p, 0.14, 0.29))
+      const liftoffClimb = easeInOutCubic(phase(p, 0.58, 0.67))
+      const chartCruise = easeInOutCubic(phase(p, 0.66, 0.99))
+      const hoverBob = Math.sin(timeSec * 2.5) * 0.075 * (1 - liftoffClimb)
 
-      const shipX = lerp(3.4, SHIP_PARK_X, touchDown) - liftoff * 3.5
-      const shipY = lerp(4.8, SHIP_PARK_Y, touchDown) + liftoff * 22.0
-      const shipZ = lerp(-5.5, SHIP_PARK_Z, touchDown) - liftoff * 42.0
+      let currentBellyY = SHIP_HOVER_Y + hoverBob - 0.32
 
-      starship.group.position.set(shipX, shipY, shipZ)
-      const climbPitch = liftoff * 0.52
-      const touchRoll = (1 - touchDown) * 0.18
-      starship.group.rotation.set(climbPitch, SHIP_PARK_YAW * (1 - liftoff * 0.85), touchRoll)
+      if (p < 0.66) {
+        starship.group.visible = p >= 0.135
+        const shipX =
+          lerp(5.6, SHIP_HOVER_X, hoverArrive) + liftoffClimb * (earthWorldPos.x - SHIP_HOVER_X)
+        const shipY =
+          lerp(9.6, SHIP_HOVER_Y + hoverBob, hoverArrive) +
+          liftoffClimb * (earthWorldPos.y + 0.42 - (SHIP_HOVER_Y + hoverBob))
+        const shipZ =
+          lerp(-5.4, SHIP_HOVER_Z, hoverArrive) +
+          liftoffClimb * (earthWorldPos.z - 0.5 - SHIP_HOVER_Z)
 
-      // Gull-wing canopy hinges open to starboard (p=0.23..0.31), closes smoothly (p=0.69..0.75)!
-      const canopyOpen =
-        easeOutCubic(phase(p, 0.23, 0.31)) * (1 - easeInOutCubic(phase(p, 0.69, 0.75)))
-      starship.canopyHinge.rotation.z = -canopyOpen * 1.05
+        currentBellyY = shipY - 0.32
+        starship.group.position.set(shipX, shipY, shipZ)
 
-      // Port-forward boarding ramp extends smoothly from sill to floor (p=0.25..0.33), retracts (p=0.68..0.74)!
-      const rampExtend =
-        easeOutCubic(phase(p, 0.25, 0.33)) * (1 - easeInOutCubic(phase(p, 0.68, 0.74)))
-      starship.rampGroup.visible = rampExtend > 0.02
-      starship.rampGroup.scale.set(Math.max(0.01, rampExtend), 1, 1)
+        const bankRoll = (1 - hoverArrive) * 0.2 + Math.sin(timeSec * 1.9) * 0.025 * (1 - liftoffClimb)
+        const pitch = liftoffClimb * 0.3
+        starship.group.rotation.set(pitch, SHIP_HOVER_YAW * (1 - liftoffClimb), bankRoll)
+        starship.group.scale.setScalar(lerp(SHIP_SCALE, 0.42, liftoffClimb))
 
-      // Retract landing gear right after liftoff begins (p > 0.77)
-      starship.landingGearGroup.visible = p < 0.78
+        const shadowFadeOut = 1 - easeInOutCubic(phase(p, 0.57, 0.64))
+        shipShadowMesh.position.set(shipX, 0.018, shipZ - 0.16)
+        shipShadowMesh.rotation.z = -SHIP_HOVER_YAW * (1 - liftoffClimb)
+        shipShadowMesh.scale.setScalar(lerp(1.36, 1.0, hoverArrive))
+        shadowMat.opacity = shadowArrive * shadowFadeOut * 0.9
+      } else {
+        // Gentle, unhurried glide outward from Earth partway toward Mars (~3.5x slower!)
+        starship.group.visible = true
+        shadowMat.opacity = 0
+        const midStop = earthWorldPos.clone().lerp(marsWorldPos, 0.62).add(new THREE.Vector3(0.4, 0.42, -0.5))
+        const depCurve = new THREE.CatmullRomCurve3([
+          earthWorldPos.clone().add(new THREE.Vector3(0, 0.36, 0)),
+          earthWorldPos.clone().lerp(midStop, 0.48).add(new THREE.Vector3(0.25, 0.4, -0.25)),
+          midStop,
+        ])
+        const uDep = clamp(chartCruise * 0.85, 0, 0.96)
+        const worldPt = depCurve.getPointAt(uDep)
+        const worldAhead = depCurve.getPointAt(Math.min(0.99, uDep + 0.03))
 
-      // Engine throttle: soft idle while parked, full afterburner on liftoff!
+        starship.group.position.copy(worldPt)
+        starship.group.lookAt(
+          2 * worldPt.x - worldAhead.x,
+          2 * worldPt.y - worldAhead.y,
+          2 * worldPt.z - worldAhead.z,
+        )
+        starship.group.scale.setScalar(0.42)
+      }
+
+      // Wide UFO Tractor Beam (active p = 0.26 .. 0.58)
+      const beamPower =
+        easeOutCubic(phase(p, 0.26, 0.32)) * (1 - easeInOutCubic(phase(p, 0.55, 0.6)))
+      tractorBeamGroup.visible = beamPower > 0.01
+      starship.setTractorEmitter(beamPower * 1.2)
+
+      if (tractorBeamGroup.visible) {
+        const beamHScale = Math.max(0.2, currentBellyY / BEAM_HEIGHT)
+        outerConeMesh.scale.set(1, beamHScale, 1)
+        innerConeMesh.scale.set(1, beamHScale, 1)
+        beamTex.offset.x = (timeSec * 0.12) % 1
+
+        outerConeMat.opacity = beamPower * 0.44
+        innerConeMat.opacity = beamPower * 0.56
+        spotPoolMat.opacity = beamPower * 0.82
+        spotPoolMesh.scale.setScalar(0.95 + Math.sin(timeSec * 4.0) * 0.04)
+        beamPointLight.intensity = beamPower * 4.8
+
+        const posAttr = moteGeo.attributes.position
+        for (let i = 0; i < moteCount; i += 1) {
+          const ang = moteSeeds[i * 3] + timeSec * 1.4
+          const radFrac = moteSeeds[i * 3 + 1]
+          const uY = (moteSeeds[i * 3 + 2] + timeSec * 0.42) % 1
+          const rAtY = lerp(2.1, 0.3, uY) * radFrac
+          posAttr.setXYZ(
+            i,
+            Math.cos(ang) * rAtY,
+            0.06 + uY * currentBellyY,
+            Math.sin(ang) * rAtY,
+          )
+        }
+        posAttr.needsUpdate = true
+        moteMat.opacity = beamPower * 0.82
+      }
+
       const throttle =
-        p < 0.24
-          ? 0.38 * (1 - touchDown * 0.7)
-          : p < 0.72
-            ? 0.12
-            : 0.25 + easeOutCubic(phase(p, 0.72, 0.84)) * 1.25
+        p < 0.135
+          ? 0
+          : p < 0.29
+            ? 0.32 * (1 - hoverArrive * 0.72)
+            : p < 0.58
+              ? 0.08
+              : 0.34 + easeOutCubic(phase(p, 0.58, 0.72)) * 0.85
       starship.setThrottle(throttle, timeSec)
-      inlayMat.emissiveIntensity = 0.28 + touchDown * 0.65
+      inlayMat.emissiveIntensity = 0.28 + beamPower * 0.55
+
+      const galleryFade = 1 - easeInOutCubic(phase(p, 0.59, 0.67))
+      starportGroup.visible = galleryFade > 0.01
+      floorMat.opacity = galleryFade
+      inlayMat.opacity = galleryFade
 
       // -----------------------------------------------------------------------
-      // 2. ZERO-CLIPPING SINGLE-FILE RAMP BOARDING ALGORITHM FOR ALL 5 ANIMALS!
+      // SCATTERED ANIMALS LIFTED UP TOGETHER SIMULTANEOUSLY!
+      // ("开头小动物不需要去排好队，可以零散在各个地方，可以同时去吸收几个一起上去")
       // -----------------------------------------------------------------------
-      const walkToQueue = easeInOutCubic(phase(p, 0.02, 0.31))
-
       animals.forEach((a, idx) => {
-        const { spec, queueSpot, worldSeat } = a
+        const { spec } = a
+        const roamProg = easeOutCubic(phase(p, 0.0, 0.24))
 
-        // Staggered single-file ramp climb window for animal #idx (0..4):
-        // Each animal waits at its queue spot, walks to ramp foot, climbs up the inclined ramp to sill,
-        // and hops gently into its dedicated cabin seat!
-        const bStart = 0.32 + idx * 0.068
-        const bEnd = bStart + 0.088
-        const bProg = clamp((p - bStart) / (bEnd - bStart), 0, 1)
+        // All 5 animals float upward together during p = 0.31 .. 0.56 with slight natural stagger!
+        const liftStart = 0.31 + spec.liftDelay
+        const liftEnd = liftStart + 0.21
+        const liftProg = clamp((p - liftStart) / (liftEnd - liftStart), 0, 1)
 
-        if (bProg >= 1) {
-          // Seated safely inside the cabin! Switch to the ship-parented seat avatar so it flies with the ship!
+        if (liftProg >= 1) {
           a.group.visible = false
-          if (starship.crewSeatMeshes[idx]) {
-            starship.crewSeatMeshes[idx].visible = true
-          }
           return
         }
 
-        a.group.visible = true
-        if (starship.crewSeatMeshes[idx]) {
-          starship.crewSeatMeshes[idx].visible = false
-        }
+        a.group.visible = starportGroup.visible
+        const groundX = lerp(spec.startX, spec.roamX, roamProg)
+        const groundZ = lerp(spec.startZ, spec.roamZ, roamProg)
 
-        let pitchAngle = 0
-        let isMoving = false
+        let isWalking = p < 0.23
+        let isLevitating = liftProg > 0.001
+        let liftU = easeInOutCubic(liftProg)
+        let curScale = spec.scale
 
-        if (p < bStart) {
-          // Walking from initial gallery position to neat queue spot outside the ramp
-          tmpPos.set(
-            lerp(spec.startX, queueSpot.x, walkToQueue),
-            0,
-            lerp(spec.startZ, queueSpot.z, walkToQueue),
-          )
-          isMoving = p < 0.305
-          // Face toward the boarding ramp sill while waiting in line!
-          tmpNext.copy(worldRampFoot)
-        } else if (bProg < 0.28) {
-          // Segment A: Step from queueSpot onto exact Ramp Foot
-          const u = easeInOutCubic(bProg / 0.28)
-          tmpPos.lerpVectors(queueSpot, worldRampFoot, u)
-          tmpNext.copy(worldRampSill)
-          isMoving = true
-        } else if (bProg < 0.78) {
-          // Segment B: Physically climb UP the 34-deg inclined boarding ramp surface!
-          const u = (bProg - 0.28) / 0.5
-          tmpPos.lerpVectors(worldRampFoot, worldRampSill, u)
-          tmpNext.copy(worldRampSill)
-          pitchAngle = -0.46 // Tilt body upward matching ramp incline!
-          isMoving = true
+        if (!isLevitating) {
+          tmpPos.set(groundX, 0, groundZ)
+          const dx = spec.roamX - spec.startX
+          const dz = spec.roamZ - spec.startZ
+          if (dx * dx + dz * dz > 0.001) {
+            a.group.rotation.y = Math.atan2(dx, dz)
+          }
+          a.bodyRig.rotation.set(0, 0, 0)
+          a.headPivot.rotation.x = -0.35 * hoverArrive
         } else {
-          // Segment C: Hop over the cabin sill down into its own cabin seat!
-          const u = easeOutCubic((bProg - 0.78) / 0.22)
-          tmpPos.lerpVectors(worldRampSill, worldSeat, u)
-          tmpPos.y += Math.sin(u * Math.PI) * 0.16
-          tmpNext.copy(worldSeat).add(new THREE.Vector3(-0.2, 0, -1))
-          isMoving = true
+          // Converge smoothly from each scattered spot upward along the wide light cone into SS-92's belly!
+          const converge = Math.pow(liftU, 1.35)
+          const sway = Math.sin(liftU * Math.PI * 2.0 + idx * 1.4) * 0.08 * (1 - liftU)
+          tmpPos.set(
+            lerp(groundX, BEAM_GROUND_X, converge) + sway,
+            liftU * (currentBellyY - 0.04),
+            lerp(groundZ, BEAM_GROUND_Z, converge),
+          )
+          a.group.rotation.y += 0.026
+          a.bodyRig.rotation.x = -0.18 * Math.sin(liftU * Math.PI)
+          a.bodyRig.rotation.z = Math.sin(liftU * Math.PI * 2.0 + idx) * 0.14
+          a.headPivot.rotation.x = -0.42
+          if (liftU > 0.65) {
+            curScale = lerp(spec.scale, spec.scale * 0.12, easeInOutCubic((liftU - 0.65) / 0.35))
+          }
         }
 
-        const heading = Math.atan2(tmpNext.x - tmpPos.x, tmpNext.z - tmpPos.z)
+        a.group.scale.setScalar(curScale)
+
         const cycle = timeSec * spec.strideFreq + spec.phaseOffset
-        const swing = isMoving ? Math.sin(cycle) * spec.strideAmp : 0
-        const trotBob = isMoving ? Math.abs(Math.sin(cycle)) * 0.028 : 0
+        const swing = isWalking
+          ? Math.sin(cycle) * spec.strideAmp
+          : isLevitating
+            ? Math.sin(timeSec * 5.0 + idx) * 0.22
+            : 0
+        const trotBob = isWalking ? Math.abs(Math.sin(cycle)) * 0.025 : 0
 
         a.group.position.set(tmpPos.x, tmpPos.y + trotBob, tmpPos.z)
-        if (isMoving) {
-          a.group.rotation.y = heading
-        }
-        a.bodyRig.rotation.x = pitchAngle
-        a.frontLeft.rotation.x = swing
-        a.backRight.rotation.x = swing
-        a.frontRight.rotation.x = -swing
-        a.backLeft.rotation.x = -swing
+        a.frontLeft.rotation.x = isLevitating ? 0.28 + swing : swing
+        a.backRight.rotation.x = isLevitating ? 0.24 - swing : swing
+        a.frontRight.rotation.x = isLevitating ? 0.28 - swing : -swing
+        a.backLeft.rotation.x = isLevitating ? 0.24 + swing : -swing
         a.tailPivot.rotation.y = Math.sin(timeSec * spec.tailFreq + spec.phaseOffset) * spec.tailAmp
       })
 
-      // Reveal Deep-Space Stars during liftoff
-      starMat.opacity = easeOutCubic(phase(p, 0.7, 0.9)) * 0.95
+      // -----------------------------------------------------------------------
+      // CAMERA CHOREOGRAPHY
+      // -----------------------------------------------------------------------
+      const beamCam = easeInOutCubic(phase(p, 0.2, 0.36))
+      const mapCam = easeInOutCubic(phase(p, 0.6, 0.72))
+      const diveToShip = easeInOutCubic(phase(p, 0.93, 1.0))
 
-      // Camera Choreography:
-      // Frames the port-front ramp clearly during single-file boarding, then swings behind the thrusters for liftoff!
-      const boardCam = easeInOutCubic(phase(p, 0.2, 0.42))
-      const chaseCam = easeInCubic(phase(p, 0.74, 1.0))
+      const aspectZoom = width < 900 ? 1.22 : 1.0
 
-      const aspectZoom = width < 900 ? 1.18 : 1.0
-      const camX = lerp(0, -2.6, boardCam) * (1 - chaseCam * 0.85)
-      const camY = (lerp(9.2, 4.3, boardCam) + chaseCam * 16.5) * aspectZoom
-      const camZ = (lerp(12.0, 6.8, boardCam) - chaseCam * 28.0) * aspectZoom
+      const galCamX = lerp(0, -2.2, beamCam)
+      const galCamY = lerp(9.2, 4.6, beamCam) * aspectZoom
+      const galCamZ = lerp(12.2, 10.2, beamCam) * aspectZoom
 
-      const lookX = lerp(0, -0.2, boardCam) + chaseCam * (shipX - -0.2)
-      const lookY = lerp(0.25, 0.78, boardCam) + chaseCam * 21.0
-      const lookZ = lerp(0.1, -0.55, boardCam) - chaseCam * 43.0
+      const galLookX = lerp(0, -0.1, beamCam)
+      const galLookY = lerp(0.25, 1.65, beamCam)
+      const galLookZ = lerp(0.1, 0.25, beamCam)
 
-      camera.position.set(camX, camY, camZ)
-      camera.lookAt(lookX, lookY, lookZ)
+      const shipWorld = starship.group.position
+      const chartCamX = lerp(0, shipWorld.x * 0.85, diveToShip)
+      const chartCamY = lerp(CHART_BASE_Y + 52.0 * aspectZoom, shipWorld.y + 1.8, diveToShip)
+      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * aspectZoom, shipWorld.z + 6.0, diveToShip)
+
+      const chartLookX = lerp(0, shipWorld.x, diveToShip)
+      const chartLookY = lerp(CHART_BASE_Y, shipWorld.y + 0.15, diveToShip)
+      const chartLookZ = lerp(CHART_BASE_Z - 1.5, shipWorld.z - 9.5, diveToShip)
+
+      camera.position.set(
+        lerp(galCamX, chartCamX, mapCam),
+        lerp(galCamY, chartCamY, mapCam),
+        lerp(galCamZ, chartCamZ, mapCam),
+      )
+      camera.lookAt(
+        lerp(galLookX, chartLookX, mapCam),
+        lerp(galLookY, chartLookY, mapCam),
+        lerp(galLookZ, chartLookZ, mapCam),
+      )
 
       renderer.render(scene, camera)
 
-      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.88, 1.0)))
-
-      if (hudFillRef.current) {
-        hudFillRef.current.style.transform = `scaleX(${p.toFixed(3)})`
-      }
-      if (hudCodeRef.current) {
-        if (p < 0.26) hudCodeRef.current.textContent = '01 · SS-92 LANDING AT STARPORT'
-        else if (p < 0.71) hudCodeRef.current.textContent = '02 · CREW BOARDING VIA PORT RAMP'
-        else hudCodeRef.current.textContent = '03 · LIFTOFF TO MILKY WAY'
-      }
+      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.94, 1.0)))
       if (hudRef.current) {
-        hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.82, 0.94)))
+        hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.88, 0.96)))
       }
 
       if (p < 1) {
@@ -893,13 +1136,15 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       }
     }
 
-    rafId = window.requestAnimationFrame(renderFrame)
+    renderFrame(lastTime)
 
     return () => {
-      unmounted = true
+      window.clearTimeout(warmupTimer)
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', handleResize)
-      trackedDisposables.forEach((item) => item.dispose?.())
+      trackedDisposables.forEach((item) => {
+        if (!item?.userData?.shared) item?.dispose?.()
+      })
       renderer.dispose()
       if (renderer.domElement.parentNode === wrap) {
         wrap.removeChild(renderer.domElement)
@@ -912,17 +1157,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       <div className="om-webgl-wrap" ref={webglWrapRef} />
       <div className="om-vignette" />
 
-      <div className="om-hud" ref={hudRef}>
-        <div className="om-hud__timeline">
-          <i className="om-hud__dot" />
-          <div className="om-hud__track">
-            <div className="om-hud__fill" ref={hudFillRef} />
-          </div>
-          <span className="om-hud__code" ref={hudCodeRef}>
-            01 · SS-92 LANDING AT STARPORT
-          </span>
-        </div>
-
+      <div className="om-hud" ref={hudRef} style={{ justifyContent: 'flex-end' }}>
         <button
           type="button"
           className="om-skip"

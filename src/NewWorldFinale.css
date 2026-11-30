@@ -4,12 +4,19 @@
   z-index: 45;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   width: 100vw;
   height: 100svh;
-  padding: 84px clamp(20px, 4vw, 56px) 28px;
+  padding: 84px clamp(20px, 4vw, 56px) 78px;
   overflow: hidden;
-  background: #04060d;
+  background: #02040a;
+  will-change: opacity;
+  transition: opacity 240ms ease-out;
+}
+
+.newworld-stage.is-departing {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .newworld-canvas-wrap {
@@ -25,103 +32,231 @@
   height: 100% !important;
 }
 
+.newworld-video-source {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .newworld-flash {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 50%, #fffdf7 0%, #bceeff 48%, rgba(7, 20, 34, 0) 100%);
+  background: radial-gradient(circle at 50% 50%, #fffdf7 0%, #bceeff 48%, rgba(4, 10, 22, 0) 100%);
 }
 
-.newworld-topbar {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 1360px);
-  margin: 0 auto;
-}
-
-.newworld-status {
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(136, 229, 216, 0.3);
-  background: rgba(7, 18, 30, 0.65);
-  backdrop-filter: blur(12px);
-  color: #b8f5ea;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-}
-
-.newworld-epilogue {
-  position: relative;
+/* ==========================================================================
+   SLOW, WIDE STAR WARS PERSPECTIVE CRAWL INTO THE STARRY SKY
+   ========================================================================== */
+.newworld-crawl-theater {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  width: min(100%, 860px);
-  margin: auto;
-  text-align: center;
-  opacity: 0;
+  justify-content: flex-start;
+  padding-top: clamp(118px, 14vh, 156px);
   pointer-events: none;
-  mix-blend-mode: normal;
-  transition: opacity 950ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: crawlTheaterFade 10.8s ease forwards;
 }
 
-.newworld-epilogue.is-visible {
-  opacity: 1;
-  pointer-events: auto;
+@keyframes crawlTheaterFade {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
-.newworld-quote {
+.newworld-cipher-banner {
+  position: relative;
+  z-index: 6;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.newworld-cipher-sub {
   margin: 0;
-  color: var(--champagne-soft);
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: clamp(16px, 1.5vw, 21px);
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
+  font-size: clamp(18px, 1.9vw, 24px);
+  letter-spacing: 0.1em;
+  color: rgba(245, 232, 204, 0.94);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
 }
 
-.newworld-handwriting-box {
-  width: min(100%, 680px);
+.starwars-crawl-Mask {
+  position: relative;
+  width: min(96vw, 1180px);
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.94) 22%,
+    #000 82%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.94) 22%,
+    #000 82%,
+    transparent 100%
+  );
+}
+
+.starwars-crawl-plane {
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: center;
-  background: transparent;
-  mix-blend-mode: screen;
+  perspective: 420px;
 }
 
-.newworld-handwriting-video {
-  display: block;
-  width: 100%;
-  max-height: 300px;
-  object-fit: contain;
-  mix-blend-mode: screen;
-  filter: brightness(1.18) contrast(1.35);
+.starwars-crawl-content {
+  width: min(92vw, 940px);
+  text-align: center;
+  color: #f6dfab;
+  transform-origin: 50% 100%;
+  animation: starWarsSlowAdvance 10.6s linear forwards;
+}
+
+@keyframes starWarsSlowAdvance {
+  0% {
+    transform: rotateX(23deg) translateY(68vh) translateZ(20px);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: rotateX(25deg) translateY(-42vh) translateZ(-165px);
+    opacity: 0;
+  }
+}
+
+.starwars-crawl-line {
+  margin: 0 0 34px;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 3.8vw, 54px);
+  line-height: 1.38;
+  letter-spacing: 0.04em;
+  color: #f8e4b8;
+  text-shadow:
+    0 0 28px rgba(229, 201, 155, 0.42),
+    0 6px 24px rgba(0, 0, 0, 0.85);
+}
+
+.starwars-crawl-line--lead {
+  font-size: clamp(32px, 4.3vw, 62px);
+  color: #fff6e2;
+}
+
+.starwars-crawl-line--thanks {
+  margin-top: 44px;
+  margin-bottom: 18px;
+  font-style: italic;
+  color: rgba(232, 214, 182, 0.92);
+}
+
+.starwars-crawl-line--sign {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4.5vw, 64px);
+  letter-spacing: 0.08em;
+  color: #fffaf0;
+}
+
+/* ==========================================================================
+   WARM HUMANIZED CLOSING LINE + BOTTOM COMMS CHIPS ABOVE FIXED RETURN DOCK
+   ========================================================================== */
+.newworld-bottom-stack {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0 auto;
+}
+
+.newworld-closing-whisper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 18px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: clamp(16px, 1.55vw, 21px);
+  letter-spacing: 0.06em;
+  color: rgba(245, 238, 224, 0.92);
+  text-shadow:
+    0 0 22px rgba(142, 232, 200, 0.28),
+    0 4px 18px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 1100ms ease 180ms, transform 1100ms ease 180ms;
+}
+
+.newworld-closing-whisper.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .newworld-comms-bar {
+  position: relative;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
+  margin: 0 auto;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 850ms ease 520ms, transform 850ms ease 520ms;
+}
+
+.newworld-comms-bar.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 .newworld-chip {
+  outline: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 9px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(244, 241, 234, 0.16);
-  background: rgba(7, 15, 26, 0.72);
+  border: 1px solid rgba(244, 241, 234, 0.18);
+  background: rgba(6, 11, 22, 0.68);
   backdrop-filter: blur(12px);
   color: var(--ink);
   font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
   transition: border-color 200ms ease, color 200ms ease, transform 200ms ease;
 }
 
