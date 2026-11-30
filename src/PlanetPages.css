@@ -1137,18 +1137,17 @@
   padding-top: 0;
 }
 
-/* Fix the atelier grid to a viewport-height box so switching tabs (which changes
-   the detail panel height) can never move the left rail. The rail sticks to the
-   top of that box; only the detail panel is centred inside it. */
+/* Put the rail and the detail panel on one shared top line, then centre the whole
+   block. The block height is a constant, so that top line never moves when the
+   panel changes height between tabs; the rail stays put. */
 .planet-page--saturn .planet-body {
-  justify-content: stretch;
+  justify-content: center;
 }
 
 .planet-page--saturn .pluto-layout {
-  height: 100%;
-  grid-template-rows: minmax(0, 1fr);
-  align-items: stretch;
-  align-content: stretch;
+  min-height: min(760px, 100%);
+  align-content: start;
+  align-items: start;
 }
 
 .planet-page--saturn .pluto-rail {
@@ -1156,7 +1155,7 @@
 }
 
 .planet-page--saturn .pluto-stage {
-  align-self: safe center;
+  align-self: start;
 }
 
 .pluto-rail {
