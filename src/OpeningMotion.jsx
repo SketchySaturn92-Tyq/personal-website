@@ -145,58 +145,6 @@ function buildInscriptionTextures(inscription = 'SketchySaturn92', maxAnisotropy
   return { colorTex, emissiveTex }
 }
 
-function buildSpacecraftGroundShadowTexture() {
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-
-  ctx.clearRect(0, 0, size, size)
-  ctx.save()
-  ctx.translate(size * 0.5, size * 0.5)
-
-  const penumbra = ctx.createRadialGradient(0, 8, 16, 0, 8, 225)
-  penumbra.addColorStop(0, 'rgba(2, 4, 10, 0.62)')
-  penumbra.addColorStop(0.58, 'rgba(2, 4, 10, 0.30)')
-  penumbra.addColorStop(1, 'rgba(2, 4, 10, 0)')
-  ctx.fillStyle = penumbra
-  ctx.beginPath()
-  ctx.arc(0, 8, 225, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.filter = 'blur(9px)'
-  ctx.fillStyle = 'rgba(2, 3, 8, 0.88)'
-
-  ctx.beginPath()
-  ctx.moveTo(0, -182)
-  ctx.quadraticCurveTo(38, -105, 44, -10)
-  ctx.lineTo(186, 62)
-  ctx.lineTo(192, 102)
-  ctx.lineTo(48, 112)
-  ctx.lineTo(58, 156)
-  ctx.lineTo(0, 146)
-  ctx.lineTo(-58, 156)
-  ctx.lineTo(-48, 112)
-  ctx.lineTo(-192, 102)
-  ctx.lineTo(-186, 62)
-  ctx.lineTo(-44, -10)
-  ctx.quadraticCurveTo(-38, -105, 0, -182)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.strokeStyle = 'rgba(2, 3, 8, 0.65)'
-  ctx.lineWidth = 14
-  ctx.beginPath()
-  ctx.ellipse(0, 74, 96, 36, 0, 0, Math.PI * 2)
-  ctx.stroke()
-
-  ctx.restore()
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
-
 function buildTractorBeamConeTexture() {
   const w = 128
   const h = 256
@@ -612,19 +560,6 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     const SHIP_HOVER_YAW = 0.14
     const SHIP_SCALE = 1.44
 
-    const shadowTex = reg(buildSpacecraftGroundShadowTexture())
-    const shadowMat = reg(
-      new THREE.MeshBasicMaterial({
-        map: shadowTex,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      }),
-    )
-    const shipShadowMesh = new THREE.Mesh(reg(new THREE.PlaneGeometry(7.8, 7.8)), shadowMat)
-    shipShadowMesh.rotation.x = -Math.PI * 0.5
-    shipShadowMesh.position.set(BEAM_GROUND_X, 0.018, BEAM_GROUND_Z)
-    starportGroup.add(shipShadowMesh)
 
     const tractorBeamGroup = new THREE.Group()
     tractorBeamGroup.position.set(BEAM_GROUND_X, 0, BEAM_GROUND_Z)
@@ -906,7 +841,6 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       // SPACECRAFT HOVER & SLOW, SERENE PLANAR SOLAR SYSTEM GLIDE
       // ("飞机在星轨平面的移动可以不要那么快，慢一点")
       // -----------------------------------------------------------------------
-      const shadowArrive = easeOutCubic(phase(p, 0.12, 0.27))
       const hoverArrive = easeOutQuart(phase(p, 0.14, 0.29))
       const liftoffClimb = easeInOutCubic(phase(p, 0.58, 0.67))
       const chartCruise = easeInOutCubic(phase(p, 0.66, 0.99))
@@ -933,15 +867,9 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         starship.group.rotation.set(pitch, SHIP_HOVER_YAW * (1 - liftoffClimb), bankRoll)
         starship.group.scale.setScalar(lerp(SHIP_SCALE, 0.42, liftoffClimb))
 
-        const shadowFadeOut = 1 - easeInOutCubic(phase(p, 0.57, 0.64))
-        shipShadowMesh.position.set(shipX, 0.018, shipZ - 0.16)
-        shipShadowMesh.rotation.z = -SHIP_HOVER_YAW * (1 - liftoffClimb)
-        shipShadowMesh.scale.setScalar(lerp(1.36, 1.0, hoverArrive))
-        shadowMat.opacity = shadowArrive * shadowFadeOut * 0.9
       } else {
         // Gentle, unhurried glide outward from Earth partway toward Mars (~3.5x slower!)
         starship.group.visible = true
-        shadowMat.opacity = 0
         const midStop = earthWorldPos.clone().lerp(marsWorldPos, 0.62).add(new THREE.Vector3(0.4, 0.42, -0.5))
         const depCurve = new THREE.CatmullRomCurve3([
           earthWorldPos.clone().add(new THREE.Vector3(0, 0.36, 0)),
