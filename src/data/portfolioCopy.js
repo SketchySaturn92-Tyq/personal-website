@@ -397,7 +397,7 @@ export const copyByLanguage = {
       noteTitle: '自述',
       noteParagraphs: [
         '我常有新点子，也擅长把点子拆成计划，一步步做出来。遇到现成的做法，我总想试试还有没有更高效的路。前提是效果不打折扣，最好还能比原来做得更好。',
-        'Tara 说我可以稳稳兜底。我觉得原因很简单：有事的时候我是真上。',
+        '我可以稳稳兜底。我觉得原因很简单：有事的时候我是真上。',
         '我想活到老，学到老。希望自己一直能从工作和学习中有所长进，走得再远，也记得当初为什么出发，保持一个好心态。',
       ],
     },
@@ -987,7 +987,7 @@ export const copyByLanguage = {
       noteTitle: '自述',
       noteParagraphs: [
         '我常有新點子，也擅長把點子拆成計劃，一步步做出來。遇到現成的做法，我總想試試還有沒有更高效的路。前提是效果不打折扣，最好還能比原來做得更好。',
-        'Tara 說我可以穩穩兜底。我覺得原因很簡單：有事的時候我是真上。',
+        '我可以穩穩兜底。我覺得原因很簡單：有事的時候我是真上。',
         '我想活到老，學到老。希望自己一直能從工作和學習中有所長進，走得再遠，也記得當初為什麼出發，保持一個好心態。',
       ],
     },
@@ -1565,7 +1565,7 @@ export const copyByLanguage = {
       noteTitle: 'In My Words',
       noteParagraphs: [
         'I often come up with new ideas, and I enjoy breaking them down into clear steps and building them out. Faced with a standard workflow, I always ask whether there is a leaner path — provided quality never drops, and ideally ends up better.',
-        'Tara says I am someone people can count on when things get tough. The reason is simple: when something needs doing, I step up.',
+        'I am someone people can count on when things get tough. The reason is simple: when something needs doing, I step up.',
         'I want to keep learning for life — growing steadily through work and study, remembering why I started no matter how far I go, and keeping an even keel.',
       ],
     },
@@ -2142,7 +2142,7 @@ export const copyByLanguage = {
       noteTitle: 'Portrait',
       noteParagraphs: [
         'J’ai souvent de nouvelles idées et j’aime les découper en étapes concrètes. Face aux méthodes établies, je cherche toujours une voie plus efficace — sans jamais sacrifier la qualité.',
-        'Tara dit qu’on peut compter sur moi en toute circonstance. La raison est simple : quand il faut agir, je réponds présent.',
+        'On peut compter sur moi en toute circonstance. La raison est simple : quand il faut agir, je réponds présent.',
         'Je veux apprendre toute ma vie, progresser par l’étude et le travail, garder un bon état d’esprit et ne jamais oublier pourquoi je suis parti.',
       ],
     },
