@@ -1130,12 +1130,33 @@
   display: grid;
   grid-template-columns: clamp(190px, 24vw, 280px) minmax(0, 1fr);
   gap: clamp(18px, 2.6vw, 40px);
+  /* Keep the rail pinned to the top of the row: it must never re-centre itself
+     when the detail panel grows. Only the whole grid may be centred. */
   align-items: start;
-  /* Vertically centre the whole block inside the viewport-height page shell.
-     `safe` keeps the top edge reachable when the content grows taller than the shell. */
-  align-content: center;
   align-content: safe center;
   padding-top: 0;
+}
+
+/* Fix the atelier grid to a viewport-height box so switching tabs (which changes
+   the detail panel height) can never move the left rail. The rail sticks to the
+   top of that box; only the detail panel is centred inside it. */
+.planet-page--saturn .planet-body {
+  justify-content: stretch;
+}
+
+.planet-page--saturn .pluto-layout {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  align-content: stretch;
+}
+
+.planet-page--saturn .pluto-rail {
+  align-self: start;
+}
+
+.planet-page--saturn .pluto-stage {
+  align-self: safe center;
 }
 
 .pluto-rail {
