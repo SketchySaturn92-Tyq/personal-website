@@ -1131,7 +1131,11 @@
   grid-template-columns: clamp(190px, 24vw, 280px) minmax(0, 1fr);
   gap: clamp(18px, 2.6vw, 40px);
   align-items: start;
-  padding-top: clamp(6px, 1.5vh, 18px);
+  /* Vertically centre the whole block inside the viewport-height page shell.
+     `safe` keeps the top edge reachable when the content grows taller than the shell. */
+  align-content: center;
+  align-content: safe center;
+  padding-top: 0;
 }
 
 .pluto-rail {
