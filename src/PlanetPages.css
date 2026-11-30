@@ -1152,6 +1152,11 @@
 
 .planet-page--saturn .pluto-rail {
   align-self: start;
+  /* Cancel the global sticky offset (top: 24px) so this rail's top edge sits
+     exactly on the detail panel's top edge. The row height is fixed, so the
+     shared top line never moves when switching tabs. */
+  position: static;
+  top: auto;
 }
 
 .planet-page--saturn .pluto-stage {
