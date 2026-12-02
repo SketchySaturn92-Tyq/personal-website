@@ -684,18 +684,19 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     starship.group.visible = false
     scene.add(starship.group)
 
-    // Scattered natural positions around the starport floor (NO queue!)
+    // Animals start at the outer edges of the map (outside the clearing)
+    // and walk/trot inward to scattered positions around the starport floor!
     const animalSpecs = [
       {
         species: 'raccoon',
-        startX: 2.35,
-        startZ: 1.45,
+        startX: 9.8,
+        startZ: 5.2,
         roamX: 1.05,
         roamZ: 0.65,
         liftDelay: 0.0,
-        strideFreq: 8.2,
-        strideAmp: 0.42,
-        tailFreq: 5.8,
+        strideFreq: 9.6,
+        strideAmp: 0.45,
+        tailFreq: 6.2,
         tailAmp: 0.28,
         phaseOffset: 0.1,
         fur: '#948b87',
@@ -706,14 +707,14 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'shiba',
-        startX: -0.45,
-        startZ: 2.35,
+        startX: -1.8,
+        startZ: 9.6,
         roamX: -0.18,
         roamZ: 1.25,
         liftDelay: 0.025,
-        strideFreq: 8.6,
-        strideAmp: 0.44,
-        tailFreq: 9.0,
+        strideFreq: 10.2,
+        strideAmp: 0.46,
+        tailFreq: 9.4,
         tailAmp: 0.32,
         phaseOffset: 1.1,
         fur: '#dfa25f',
@@ -724,13 +725,13 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'bunny',
-        startX: -2.25,
-        startZ: 1.55,
+        startX: -9.6,
+        startZ: 4.8,
         roamX: -1.18,
         roamZ: 0.72,
         liftDelay: 0.012,
-        strideFreq: 7.6,
-        strideAmp: 0.36,
+        strideFreq: 9.0,
+        strideAmp: 0.4,
         tailFreq: 6.0,
         tailAmp: 0.16,
         phaseOffset: 2.0,
@@ -742,14 +743,14 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'cat',
-        startX: -1.95,
-        startZ: -0.95,
+        startX: -8.8,
+        startZ: -4.2,
         roamX: -0.92,
         roamZ: -0.32,
         liftDelay: 0.042,
-        strideFreq: 8.0,
-        strideAmp: 0.38,
-        tailFreq: 3.6,
+        strideFreq: 9.4,
+        strideAmp: 0.42,
+        tailFreq: 3.8,
         tailAmp: 0.34,
         phaseOffset: 0.8,
         fur: '#e4e6ee',
@@ -761,14 +762,14 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'fox',
-        startX: 1.85,
-        startZ: -0.85,
+        startX: 9.2,
+        startZ: -3.8,
         roamX: 0.88,
         roamZ: -0.24,
         liftDelay: 0.032,
-        strideFreq: 8.2,
-        strideAmp: 0.42,
-        tailFreq: 4.6,
+        strideFreq: 9.8,
+        strideAmp: 0.44,
+        tailFreq: 4.8,
         tailAmp: 0.26,
         phaseOffset: 2.7,
         fur: '#d87745',
@@ -946,7 +947,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       // -----------------------------------------------------------------------
       animals.forEach((a, idx) => {
         const { spec } = a
-        const roamProg = easeOutCubic(phase(p, 0.0, 0.24))
+        const roamProg = easeOutCubic(phase(p, 0.0, 0.27))
 
         // All 5 animals float upward together during p = 0.31 .. 0.56 with slight natural stagger!
         const liftStart = 0.31 + spec.liftDelay
@@ -962,7 +963,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         const groundX = lerp(spec.startX, spec.roamX, roamProg)
         const groundZ = lerp(spec.startZ, spec.roamZ, roamProg)
 
-        let isWalking = p < 0.23
+        let isWalking = p < 0.275
         let isLevitating = liftProg > 0.001
         let liftU = easeInOutCubic(liftProg)
         let curScale = spec.scale

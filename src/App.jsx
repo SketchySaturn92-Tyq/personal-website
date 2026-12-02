@@ -9,6 +9,7 @@ import { AmbientChordPlayer } from './AmbientAudio'
 import CursorLens from './CursorLens'
 import GalacticMainStage, { GALACTIC_DESTINATIONS } from './GalacticMainStage'
 import OpeningMotion from './OpeningMotion'
+import { preloadPlanetTextures } from './RealisticCosmos'
 
 const PlanetStandalonePage = lazy(() => import('./PlanetPages'))
 const NewWorldFinale = lazy(() => import('./NewWorldFinale'))
@@ -44,11 +45,21 @@ export default function App() {
   const [quickLookCertificate, setQuickLookCertificate] = useState(null)
   const [paperPreview, setPaperPreview] = useState(null)
 
-  const [introActive, setIntroActive] = useState(() => {
+  const [loadingActive, setLoadingActive] = useState(() => {
     if (typeof window === 'undefined') return false
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   })
-  const [stageWoken, setStageWoken] = useState(() => !introActive)
+  const [loadingFading, setLoadingFading] = useState(false)
+  const [loadProgress, setLoadProgress] = useState(0)
+
+  const [introActive, setIntroActive] = useState(false)
+  // Mount the galactic stage early, behind the opening overlay, so the one-off
+  // cost (WebGL context, 18.5k starfield, every planet mesh, shader compile)
+  // is paid while the opening animation still covers the screen. It stays
+  // paused (no rAF loop) until the portal opens, so it cannot steal frames.
+  const [stageMounted, setStageMounted] = useState(() => !loadingActive)
+  // Becomes true when the ship actually departs: only then does the stage render.
+  const [stageLive, setStageLive] = useState(() => !loadingActive)
 
   const [language, setLanguage] = useState(() => {
     if (typeof window === 'undefined') return 'zh'
@@ -76,15 +87,73 @@ export default function App() {
     window.localStorage.setItem('portfolio-language', language)
   }, [currentLanguage.htmlLang, language])
 
+  // Phase 1: Controlled preloading screen with real texture progress bar.
+  // Preloads as many planetary textures & route chunks as possible within a
+  // bounded window (~0.9s - 2.8s), then hands off to OpeningMotion while any
+  // remaining textures + WebGL shader compilation finish in the background.
   useEffect(() => {
-    if (!stageWoken) return undefined
-    const timer = window.setTimeout(() => {
-      import('./NewWorldFinale')
-      import('./PlanetPages')
-      import('./BlackHoleShaderStage')
-    }, 900)
+    if (!loadingActive) return undefined
+
+    let cancelled = false
+    let textureRatio = 0
+    let finished = false
+    const startMs = performance.now()
+
+    // Start loading all 15 planetary textures & prefetching route chunks right away
+    preloadPlanetTextures((ratio) => {
+      textureRatio = ratio
+    })
+    import('./NewWorldFinale')
+    import('./PlanetPages')
+    import('./BlackHoleShaderStage')
+
+    const finishLoading = () => {
+      if (finished || cancelled) return
+      finished = true
+      setLoadProgress(100)
+      setLoadingFading(true)
+      setIntroActive(true)
+      window.setTimeout(() => {
+        if (!cancelled) setLoadingActive(false)
+      }, 340)
+    }
+
+    let rafId = 0
+    const tick = () => {
+      if (cancelled || finished) return
+      const elapsed = performance.now() - startMs
+      // Smoothly blend real texture progress with a gentle time-floor creep
+      const timeCreep = Math.min(0.88, (elapsed / 2800) * 0.88)
+      const target = Math.min(99, Math.round(Math.max(textureRatio * 100, timeCreep * 100)))
+      setLoadProgress((prev) => (target > prev ? target : prev))
+
+      const allReady = textureRatio >= 1 && elapsed >= 850
+      const partialReady = textureRatio >= 0.45 && elapsed >= 2200
+      const maxElapsed = elapsed >= 2800
+
+      if (allReady || partialReady || maxElapsed) {
+        finishLoading()
+        return
+      }
+      rafId = window.requestAnimationFrame(tick)
+    }
+    rafId = window.requestAnimationFrame(tick)
+
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(rafId)
+    }
+  }, [loadingActive])
+
+  // Start building the galactic stage right after the opening overlay paints
+  // its first frame. The heavy work (WebGL context, 18.5k starfield,
+  // every planet mesh, shader programs) then happens behind the opening
+  // animation so 100% of space is ready the instant the ship arrives.
+  useEffect(() => {
+    if (!introActive) return undefined
+    const timer = window.setTimeout(() => setStageMounted(true), 140)
     return () => window.clearTimeout(timer)
-  }, [stageWoken])
+  }, [introActive])
 
   const toggleSound = () => {
     const player = audioRef.current
@@ -190,8 +259,9 @@ export default function App() {
     })),
   ]
 
-  // Wake GalacticMainStage as soon as isExitingPlanet starts so the starfield glides live underneath the fade-out!
-  const galaxyPaused = !stageWoken || (activePlanetId !== null && !isExitingPlanet)
+  // The stage starts rendering only once the ship departs; before that it is
+  // mounted but idle, so building it costs no animation frames.
+  const galaxyPaused = !stageLive || (activePlanetId !== null && !isExitingPlanet)
 
   return (
     <ClickSpark
@@ -204,12 +274,55 @@ export default function App() {
       glow={0.5}
     >
       <div className="studio-app is-galactic-viewport">
+        {loadingActive && (
+          <div
+            className={`space-loader${loadingFading ? ' is-fading' : ''}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={loadProgress}
+            aria-label={
+              language === 'en'
+                ? 'Loading Galactic Stage'
+                : language === 'fr'
+                  ? 'Chargement de la scène spatiale'
+                  : language === 'zhHant'
+                    ? '正在載入星際航線資源'
+                    : '正在加载星际航线资源'
+            }
+          >
+            <div className="space-loader__inner">
+              <div className="space-loader__brand">
+                SS<span className="studio-wordmark__dot">92.</span>
+              </div>
+              <div className="space-loader__track">
+                <div
+                  className="space-loader__fill"
+                  style={{ transform: `scaleX(${loadProgress / 100})` }}
+                />
+              </div>
+              <div className="space-loader__meta">
+                <span>
+                  {language === 'en'
+                    ? 'CALIBRATING STARFIELD & PLANETARY TEXTURES'
+                    : language === 'fr'
+                      ? 'CALIBRAGE DES ÉTOILES ET TEXTURES PLANÉTAIRES'
+                      : language === 'zhHant'
+                        ? '正在校準星空與行星貼圖'
+                        : '正在校准星空与行星贴图'}
+                </span>
+                <span className="space-loader__pct">{loadProgress}%</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {introActive && (
           <OpeningMotion
             copy={copy.opening}
-            onPortalOpen={() => setStageWoken(true)}
+            onPortalOpen={() => setStageLive(true)}
             onComplete={() => {
-              setStageWoken(true)
+              setStageLive(true)
               setIntroActive(false)
             }}
           />
@@ -314,7 +427,7 @@ export default function App() {
           )}
         </header>
 
-        {stageWoken && (
+        {stageMounted && (
           <GalacticMainStage
             copy={copy}
             paused={galaxyPaused}

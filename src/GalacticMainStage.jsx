@@ -1369,10 +1369,33 @@ export default function GalacticMainStage({
     }
 
     const unsubTex = onPlanetTextureLoaded(() => {
-      if (pausedRef.current) {
+      // 贴图解码完成后必须重绘，否则兜底色会一直停在画面上，
+      // 用户看到的就不是完整星体了。
+      if (!pausedRef.current) {
+        wakeLoopRef.current?.()
+        renderer.render(scene, camera)
+      } else {
         renderer.render(scene, camera)
       }
     })
+
+    // 着色器编译放在挂载阶段，并且用异步版本：three 会把编译任务分帧切片，
+    // 不阻塞主线程，这样起航那一刻就不用再现编译一遍。
+    ensureSolarOrrery()
+    if (typeof renderer.compileAsync === 'function') {
+      renderer
+        .compileAsync(scene, camera)
+        .then(() => {
+          if (pausedRef.current) renderer.render(scene, camera)
+        })
+        .catch(() => {})
+    } else {
+      try {
+        renderer.compile(scene, camera)
+      } catch {
+        // 某些驱动不支持预编译，忽略即可
+      }
+    }
 
     renderStep(performance.now())
     if (!pausedRef.current) {

@@ -13,6 +13,28 @@ const TEXTURE_LOADER = new THREE.TextureLoader()
 const TEXTURE_CACHE = new Map()
 const TEXTURE_UPDATE_LISTENERS = new Set()
 
+// Textures decode asynchronously. Until a texture's image is available the
+// material has nothing to sample, which renders as a black sphere on first
+// paint. These maps let callers colour the sphere with the spec colour first
+// and swap the real map in the moment decoding finishes.
+const TEXTURE_READY = new WeakSet()
+const TEXTURE_PENDING = new WeakMap()
+
+export function isPlanetTextureReady(tex) {
+  return !!(tex && TEXTURE_READY.has(tex))
+}
+
+function whenPlanetTextureReady(tex, fn) {
+  if (!tex) return
+  if (TEXTURE_READY.has(tex)) {
+    fn(tex)
+    return
+  }
+  const list = TEXTURE_PENDING.get(tex) || []
+  list.push(fn)
+  TEXTURE_PENDING.set(tex, list)
+}
+
 export function onPlanetTextureLoaded(listener) {
   TEXTURE_UPDATE_LISTENERS.add(listener)
   return () => TEXTURE_UPDATE_LISTENERS.delete(listener)
@@ -41,10 +63,27 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
     return TEXTURE_CACHE.get(key)
   }
 
+  const settle = (tex) => {
+    TEXTURE_READY.add(tex)
+    const waiting = TEXTURE_PENDING.get(tex) || []
+    TEXTURE_PENDING.delete(tex)
+    waiting.forEach((fn) => {
+      try {
+        fn(tex)
+      } catch {
+        // ignore listener errors
+      }
+    })
+    notifyTextureLoaded()
+  }
+
   const tex = markShared(
-    TEXTURE_LOADER.load(planetAssetUrl(filename), () => {
-      notifyTextureLoaded()
-    }),
+    TEXTURE_LOADER.load(
+      planetAssetUrl(filename),
+      () => settle(tex),
+      undefined,
+      () => settle(tex),
+    ),
   )
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   tex.anisotropy = anisotropy
@@ -55,6 +94,48 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
 
   TEXTURE_CACHE.set(key, tex)
   return tex
+}
+
+const PRELOAD_TEXTURE_MANIFEST = [
+  { file: 'sun.jpg', srgb: true },
+  { file: 'mercury.jpg', srgb: true },
+  { file: 'venus.jpg', srgb: true },
+  { file: 'earth_day.jpg', srgb: true },
+  { file: 'earth_clouds.jpg', srgb: true },
+  { file: 'moon.jpg', srgb: true },
+  { file: 'mars.jpg', srgb: true },
+  { file: 'jupiter.jpg', srgb: true },
+  { file: 'saturn.jpg', srgb: true },
+  { file: 'saturn_ring.png', srgb: true },
+  { file: 'uranus.jpg', srgb: true },
+  { file: 'neptune.jpg', srgb: true },
+  { file: 'pluto.jpg', srgb: true },
+  { file: 'earth_normal.jpg', srgb: false },
+  { file: 'earth_roughness.jpg', srgb: false },
+]
+
+export function preloadPlanetTextures(onProgress) {
+  const total = PRELOAD_TEXTURE_MANIFEST.length
+  let completed = 0
+  const report = () => {
+    if (typeof onProgress === 'function') {
+      onProgress(completed / total, completed, total)
+    }
+  }
+
+  const promises = PRELOAD_TEXTURE_MANIFEST.map(
+    ({ file, srgb }) =>
+      new Promise((resolve) => {
+        const tex = getSharedPlanetTexture(file, { srgb })
+        whenPlanetTextureReady(tex, () => {
+          completed += 1
+          report()
+          resolve(tex)
+        })
+      }),
+  )
+
+  return Promise.all(promises)
 }
 
 const PLANET_SPECS = {
@@ -356,28 +437,31 @@ export function buildRealisticPlanetGroup(
   const sphereGeo = reg(new THREE.SphereGeometry(radius, segW, segH))
 
   let sphereMat
+  const albedoReady = isPlanetTextureReady(colorTex)
   if (isSun) {
     sphereMat = reg(
       new THREE.MeshBasicMaterial({
-        map: colorTex,
-        color: '#fff8ea',
+        map: albedoReady ? colorTex : null,
+        color: albedoReady ? '#fff8ea' : spec.fallbackColor || '#ffbe55',
       }),
     )
   } else {
     const matConfig = {
-      map: colorTex,
-      color: '#ffffff',
+      map: albedoReady ? colorTex : null,
+      color: albedoReady ? '#ffffff' : spec.fallbackColor || '#ffffff',
       roughness: spec.roughness ?? 0.85,
       metalness: spec.metalness ?? 0.02,
     }
 
     if (spec.normal) {
-      const normalTex = getSharedPlanetTexture(spec.normal, { srgb: false, anisotropy: 8 })
-      matConfig.normalMap = normalTex
+      matConfig.normalMap = getSharedPlanetTexture(spec.normal, { srgb: false, anisotropy: 8 })
       matConfig.normalScale = new THREE.Vector2(spec.normalScale || 0.8, spec.normalScale || 0.8)
     } else if (spec.bumpSelf) {
-      matConfig.bumpMap = colorTex
-      matConfig.bumpScale = radius * (spec.bumpScale || 0.012)
+      // Bump only makes sense with a decoded albedo; attach it once ready.
+      if (albedoReady) {
+        matConfig.bumpMap = colorTex
+        matConfig.bumpScale = radius * (spec.bumpScale || 0.012)
+      }
     }
 
     if (spec.roughnessMap) {
@@ -390,6 +474,20 @@ export function buildRealisticPlanetGroup(
     sphereMat = reg(new THREE.MeshStandardMaterial(matConfig))
   }
 
+  // Swap in the real albedo the instant decoding finishes. Until then the sphere
+  // wears its spec colour instead of sampling an empty texture (which is black).
+  if (!albedoReady) {
+    whenPlanetTextureReady(colorTex, () => {
+      sphereMat.map = colorTex
+      sphereMat.color.set(isSun ? '#fff8ea' : '#ffffff')
+      if (spec.bumpSelf && !spec.normal && sphereMat.bumpMap === null) {
+        sphereMat.bumpMap = colorTex
+        sphereMat.bumpScale = radius * (spec.bumpScale || 0.012)
+      }
+      sphereMat.needsUpdate = true
+    })
+  }
+
   const planetMesh = new THREE.Mesh(sphereGeo, sphereMat)
   group.add(planetMesh)
 
@@ -397,17 +495,27 @@ export function buildRealisticPlanetGroup(
   if (spec.clouds) {
     const cloudTex = getSharedPlanetTexture(spec.clouds, { srgb: false, anisotropy: 12 })
     const cloudGeo = reg(new THREE.SphereGeometry(radius * 1.013, segW, segH))
+    const cloudReady = isPlanetTextureReady(cloudTex)
     const cloudMat = reg(
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        alphaMap: cloudTex,
+        alphaMap: cloudReady ? cloudTex : null,
         transparent: true,
-        opacity: 0.9,
+        // Keep the shell invisible until its alpha map decodes, otherwise an
+        // empty alpha map paints a solid white ball over the planet.
+        opacity: cloudReady ? 0.9 : 0,
         roughness: 0.88,
         metalness: 0.0,
         depthWrite: false,
       }),
     )
+    if (!cloudReady) {
+      whenPlanetTextureReady(cloudTex, () => {
+        cloudMat.alphaMap = cloudTex
+        cloudMat.opacity = 0.9
+        cloudMat.needsUpdate = true
+      })
+    }
     cloudMesh = new THREE.Mesh(cloudGeo, cloudMat)
     group.add(cloudMesh)
   }
