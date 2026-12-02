@@ -41,11 +41,23 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
     return TEXTURE_CACHE.get(key)
   }
 
+  const readyCallbacks = []
   const tex = markShared(
     TEXTURE_LOADER.load(planetAssetUrl(filename), () => {
+      tex.userData.loaded = true
+      while (readyCallbacks.length > 0) {
+        const cb = readyCallbacks.shift()
+        try {
+          cb(tex)
+        } catch {
+          // ignore callback errors
+        }
+      }
       notifyTextureLoaded()
     }),
   )
+  tex.userData.loaded = false
+  tex.userData.readyCallbacks = readyCallbacks
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   tex.anisotropy = anisotropy
   tex.wrapS = THREE.RepeatWrapping
@@ -57,14 +69,25 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
   return tex
 }
 
+function whenTextureReady(tex, callback) {
+  if (!tex) return
+  if (tex.userData?.loaded || (tex.image && tex.image.width > 0)) {
+    callback(tex)
+    return
+  }
+  if (Array.isArray(tex.userData?.readyCallbacks)) {
+    tex.userData.readyCallbacks.push(callback)
+  }
+}
+
 const PLANET_SPECS = {
   sun: {
-    albedo: 'sun.jpg',
+    albedo: 'sun.webp',
     fallbackColor: '#ffbe55',
     atmo: { dayColor: '#ffb84d', sunsetColor: '#ff5e00', scale: 1.24, power: 1.85, intensity: 1.38 },
   },
   mercury: {
-    albedo: 'mercury.jpg',
+    albedo: 'mercury.webp',
     bumpSelf: true,
     bumpScale: 0.015,
     roughness: 0.93,
@@ -73,7 +96,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#cbd5e1', sunsetColor: '#94a3b8', scale: 1.022, power: 4.8, intensity: 0.1 },
   },
   venus: {
-    albedo: 'venus.jpg',
+    albedo: 'venus.webp',
     bumpSelf: true,
     bumpScale: 0.004,
     roughness: 0.78,
@@ -82,18 +105,18 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#fde68a', sunsetColor: '#ea8c28', scale: 1.062, power: 2.8, intensity: 0.78 },
   },
   earth: {
-    albedo: 'earth_day.jpg',
-    normal: 'earth_normal.jpg',
+    albedo: 'earth_day.webp',
+    normal: 'earth_normal.webp',
     normalScale: 0.85,
-    roughnessMap: 'earth_roughness.jpg',
-    clouds: 'earth_clouds.jpg',
+    roughnessMap: 'earth_roughness.webp',
+    clouds: 'earth_clouds.webp',
     roughness: 1.0,
     metalness: 0.08,
     fallbackColor: '#2d68b8',
     atmo: { dayColor: '#4da8ff', sunsetColor: '#ff7b3b', scale: 1.058, power: 3.15, intensity: 1.08 },
   },
   moon: {
-    albedo: 'moon.jpg',
+    albedo: 'moon.webp',
     bumpSelf: true,
     bumpScale: 0.018,
     roughness: 0.95,
@@ -102,7 +125,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#cbd5e1', sunsetColor: '#94a3b8', scale: 1.018, power: 5.2, intensity: 0.06 },
   },
   mars: {
-    albedo: 'mars.jpg',
+    albedo: 'mars.webp',
     bumpSelf: true,
     bumpScale: 0.02,
     roughness: 0.89,
@@ -111,7 +134,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#e99b72', sunsetColor: '#7ca8db', scale: 1.048, power: 3.4, intensity: 0.62 },
   },
   jupiter: {
-    albedo: 'jupiter.jpg',
+    albedo: 'jupiter.webp',
     bumpSelf: true,
     bumpScale: 0.0035,
     roughness: 0.76,
@@ -120,7 +143,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#f3cf98', sunsetColor: '#c77c4c', scale: 1.042, power: 3.7, intensity: 0.5 },
   },
   saturn: {
-    albedo: 'saturn.jpg',
+    albedo: 'saturn.webp',
     bumpSelf: true,
     bumpScale: 0.0025,
     roughness: 0.75,
@@ -129,7 +152,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#f7e3b4', sunsetColor: '#d4a36a', scale: 1.046, power: 3.5, intensity: 0.52 },
   },
   uranus: {
-    albedo: 'uranus.jpg?v=2',
+    albedo: 'uranus.webp',
     bumpSelf: true,
     bumpScale: 0.003,
     roughness: 0.85,
@@ -138,7 +161,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#7dd3fc', sunsetColor: '#228be6', scale: 1.052, power: 3.3, intensity: 0.65 },
   },
   neptune: {
-    albedo: 'neptune.jpg?v=2',
+    albedo: 'neptune.webp',
     bumpSelf: true,
     bumpScale: 0.004,
     roughness: 0.8,
@@ -147,7 +170,7 @@ const PLANET_SPECS = {
     atmo: { dayColor: '#478eff', sunsetColor: '#1d4ed8', scale: 1.056, power: 3.0, intensity: 0.82 },
   },
   pluto: {
-    albedo: 'pluto.jpg',
+    albedo: 'pluto.webp',
     bumpSelf: true,
     bumpScale: 0.018,
     roughness: 0.86,
@@ -157,21 +180,24 @@ const PLANET_SPECS = {
   },
 }
 
-// Kick off background HTTP cache warmup for primary flight-corridor planets during idle time
+// Kick off background HTTP cache warmup for ALL planets in first-seen priority order
 export function preloadPrimaryPlanetTextures() {
   const files = [
-    ['earth_day.jpg', true],
-    ['earth_clouds.jpg', true],
-    ['earth_normal.jpg', false],
-    ['earth_roughness.jpg', false],
-    ['moon.jpg', true],
-    ['mars.jpg', true],
-    ['jupiter.jpg', true],
-    ['saturn.jpg', true],
+    ['sun.webp', true],
+    ['earth_day.webp', true],
+    ['mars.webp', true],
+    ['jupiter.webp', true],
+    ['saturn.webp', true],
     ['saturn_ring.png', true],
-    ['uranus.jpg', true],
-    ['neptune.jpg', true],
-    ['pluto.jpg', true],
+    ['venus.webp', true],
+    ['mercury.webp', true],
+    ['uranus.webp', true],
+    ['neptune.webp', true],
+    ['pluto.webp', true],
+    ['earth_clouds.webp', false],
+    ['earth_normal.webp', false],
+    ['earth_roughness.webp', false],
+    ['moon.webp', true],
   ]
   files.forEach(([file, srgb]) => {
     getSharedPlanetTexture(file, { srgb })
@@ -353,41 +379,78 @@ export function buildRealisticPlanetGroup(
   const segH = qualityHint >= 768 ? 60 : qualityHint <= 256 ? 26 : 48
 
   const colorTex = getSharedPlanetTexture(spec.albedo, { srgb: true, anisotropy: 16 })
+  const colorReady = Boolean(colorTex.userData?.loaded || (colorTex.image && colorTex.image.width > 0))
   const sphereGeo = reg(new THREE.SphereGeometry(radius, segW, segH))
 
   let sphereMat
   if (isSun) {
     sphereMat = reg(
       new THREE.MeshBasicMaterial({
-        map: colorTex,
-        color: '#fff8ea',
+        map: colorReady ? colorTex : null,
+        color: colorReady ? '#fff8ea' : spec.fallbackColor || '#ffbe55',
       }),
     )
+    if (!colorReady) {
+      whenTextureReady(colorTex, (loadedTex) => {
+        sphereMat.map = loadedTex
+        sphereMat.color.set('#fff8ea')
+        sphereMat.needsUpdate = true
+      })
+    }
   } else {
     const matConfig = {
-      map: colorTex,
-      color: '#ffffff',
+      map: colorReady ? colorTex : null,
+      color: colorReady ? '#ffffff' : spec.fallbackColor || '#8899aa',
       roughness: spec.roughness ?? 0.85,
       metalness: spec.metalness ?? 0.02,
     }
 
+    let normalTex = null
     if (spec.normal) {
-      const normalTex = getSharedPlanetTexture(spec.normal, { srgb: false, anisotropy: 8 })
-      matConfig.normalMap = normalTex
-      matConfig.normalScale = new THREE.Vector2(spec.normalScale || 0.8, spec.normalScale || 0.8)
-    } else if (spec.bumpSelf) {
+      normalTex = getSharedPlanetTexture(spec.normal, { srgb: false, anisotropy: 8 })
+      if (normalTex.userData?.loaded || (normalTex.image && normalTex.image.width > 0)) {
+        matConfig.normalMap = normalTex
+        matConfig.normalScale = new THREE.Vector2(spec.normalScale || 0.8, spec.normalScale || 0.8)
+      }
+    } else if (spec.bumpSelf && colorReady) {
       matConfig.bumpMap = colorTex
       matConfig.bumpScale = radius * (spec.bumpScale || 0.012)
     }
 
+    let roughTex = null
     if (spec.roughnessMap) {
-      matConfig.roughnessMap = getSharedPlanetTexture(spec.roughnessMap, {
-        srgb: false,
-        anisotropy: 8,
-      })
+      roughTex = getSharedPlanetTexture(spec.roughnessMap, { srgb: false, anisotropy: 8 })
+      if (roughTex.userData?.loaded || (roughTex.image && roughTex.image.width > 0)) {
+        matConfig.roughnessMap = roughTex
+      }
     }
 
     sphereMat = reg(new THREE.MeshStandardMaterial(matConfig))
+
+    if (!colorReady) {
+      whenTextureReady(colorTex, (loadedTex) => {
+        sphereMat.map = loadedTex
+        sphereMat.color.set('#ffffff')
+        if (!spec.normal && spec.bumpSelf) {
+          sphereMat.bumpMap = loadedTex
+          sphereMat.bumpScale = radius * (spec.bumpScale || 0.012)
+        }
+        sphereMat.needsUpdate = true
+      })
+    }
+    if (normalTex && !matConfig.normalMap) {
+      whenTextureReady(normalTex, (loadedTex) => {
+        sphereMat.normalMap = loadedTex
+        sphereMat.normalScale = new THREE.Vector2(spec.normalScale || 0.8, spec.normalScale || 0.8)
+        sphereMat.needsUpdate = true
+      })
+    }
+    if (roughTex && !matConfig.roughnessMap) {
+      whenTextureReady(roughTex, (loadedTex) => {
+        sphereMat.roughnessMap = loadedTex
+        sphereMat.needsUpdate = true
+      })
+    }
   }
 
   const planetMesh = new THREE.Mesh(sphereGeo, sphereMat)
@@ -396,18 +459,26 @@ export function buildRealisticPlanetGroup(
   let cloudMesh = null
   if (spec.clouds) {
     const cloudTex = getSharedPlanetTexture(spec.clouds, { srgb: false, anisotropy: 12 })
+    const cloudReady = Boolean(cloudTex.userData?.loaded || (cloudTex.image && cloudTex.image.width > 0))
     const cloudGeo = reg(new THREE.SphereGeometry(radius * 1.013, segW, segH))
     const cloudMat = reg(
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        alphaMap: cloudTex,
+        alphaMap: cloudReady ? cloudTex : null,
         transparent: true,
-        opacity: 0.9,
+        opacity: cloudReady ? 0.9 : 0.0,
         roughness: 0.88,
         metalness: 0.0,
         depthWrite: false,
       }),
     )
+    if (!cloudReady) {
+      whenTextureReady(cloudTex, (loadedTex) => {
+        cloudMat.alphaMap = loadedTex
+        cloudMat.opacity = 0.9
+        cloudMat.needsUpdate = true
+      })
+    }
     cloudMesh = new THREE.Mesh(cloudGeo, cloudMat)
     group.add(cloudMesh)
   }

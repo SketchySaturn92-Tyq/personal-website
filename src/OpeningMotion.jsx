@@ -9,12 +9,13 @@ import {
 } from './RealisticCosmos'
 import './OpeningMotion.css'
 
-// 13.2s Pure Visual Opening Sequence (Zero meta-explanatory HUD text!):
-// 1. 5 woodland animals wander casually in scattered positions (NOT lined up in a queue!)
+// 15.2s Pure Visual Opening Sequence (Zero meta-explanatory HUD text!):
+// 0. Golden SketchySaturn92 emblem glows awake on the starport floor while 2K WebP planet textures preload in background
+// 1. 5 woodland animals emerge gently with staggered entrance and wander casually in scattered positions
 // 2. SS-92's silhouette shadow sweeps over the floor & hovers overhead
 // 3. Wide UFO starlight beam shines down and lifts multiple animals up TOGETHER simultaneously!
 // 4. SS-92 glides SLOWLY and gracefully outward from Earth across the Full Solar System Planar Map!
-const TOTAL_DURATION_MS = 13200
+const TOTAL_DURATION_MS = 15200
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
 const phase = (p, start, end) => clamp((p - start) / (end - start))
@@ -665,13 +666,15 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     starfield.material.uniforms.uOpacity.value = 0
     solarSystemStage.add(starfield.points)
 
-    // Defer building the 10-planet Orrery until 160ms after Frame 0 so initial webpage paint is instant!
+    // Kick off planet texture preloading IMMEDIATELY at t=0ms while SketchySaturn92 emblem illuminates!
+    preloadPrimaryPlanetTextures()
+
+    // Defer building the 10-planet Orrery geometry until 160ms after Frame 0 so initial webpage paint is instant!
     let fullOrrery = null
     const ensureFullOrrery = () => {
       if (!fullOrrery) {
         fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
         solarSystemStage.add(fullOrrery.group)
-        preloadPrimaryPlanetTextures()
       }
       return fullOrrery
     }
@@ -821,10 +824,14 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         stage.classList.add('is-passthrough')
       }
 
-      // Solar System Planar Map now gets a generous, unhurried 5.3-second window (p = 0.60..1.00)!
-      const chartReveal = easeOutCubic(phase(p, 0.6, 0.69))
+      // Beat 0 (p = 0.00 .. 0.14): Starport floor & golden SketchySaturn92 emblem illuminate first!
+      const floorReveal = easeOutCubic(phase(p, 0.0, 0.1))
+      const emblemReveal = easeOutCubic(phase(p, 0.02, 0.14))
+
+      // Solar System Planar Map reveals at p = 0.63..1.00 (~9.6s after start, so all WebP planet textures are ready!)
+      const chartReveal = easeOutCubic(phase(p, 0.63, 0.72))
       solarSystemStage.visible = chartReveal > 0.01
-      if (p >= 0.52 || solarSystemStage.visible) {
+      if (p >= 0.54 || solarSystemStage.visible) {
         const orrery = ensureFullOrrery()
         if (solarSystemStage.visible) {
           starfield.material.uniforms.uTime.value = timeSec
@@ -839,17 +846,16 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
 
       // -----------------------------------------------------------------------
       // SPACECRAFT HOVER & SLOW, SERENE PLANAR SOLAR SYSTEM GLIDE
-      // ("飞机在星轨平面的移动可以不要那么快，慢一点")
       // -----------------------------------------------------------------------
-      const hoverArrive = easeOutQuart(phase(p, 0.14, 0.29))
-      const liftoffClimb = easeInOutCubic(phase(p, 0.58, 0.67))
-      const chartCruise = easeInOutCubic(phase(p, 0.66, 0.99))
+      const hoverArrive = easeOutQuart(phase(p, 0.2, 0.34))
+      const liftoffClimb = easeInOutCubic(phase(p, 0.61, 0.69))
+      const chartCruise = easeInOutCubic(phase(p, 0.68, 0.99))
       const hoverBob = Math.sin(timeSec * 2.5) * 0.075 * (1 - liftoffClimb)
 
       let currentBellyY = SHIP_HOVER_Y + hoverBob - 0.32
 
-      if (p < 0.66) {
-        starship.group.visible = p >= 0.135
+      if (p < 0.68) {
+        starship.group.visible = p >= 0.195
         const shipX =
           lerp(5.6, SHIP_HOVER_X, hoverArrive) + liftoffClimb * (earthWorldPos.x - SHIP_HOVER_X)
         const shipY =
@@ -889,9 +895,9 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         starship.group.scale.setScalar(0.42)
       }
 
-      // Wide UFO Tractor Beam (active p = 0.26 .. 0.58)
+      // Wide UFO Tractor Beam (active p = 0.31 .. 0.61)
       const beamPower =
-        easeOutCubic(phase(p, 0.26, 0.32)) * (1 - easeInOutCubic(phase(p, 0.55, 0.6)))
+        easeOutCubic(phase(p, 0.31, 0.37)) * (1 - easeInOutCubic(phase(p, 0.58, 0.63)))
       tractorBeamGroup.visible = beamPower > 0.01
       starship.setTractorEmitter(beamPower * 1.2)
 
@@ -925,35 +931,36 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       }
 
       const throttle =
-        p < 0.135
+        p < 0.195
           ? 0
-          : p < 0.29
+          : p < 0.34
             ? 0.32 * (1 - hoverArrive * 0.72)
-            : p < 0.58
+            : p < 0.61
               ? 0.08
-              : 0.34 + easeOutCubic(phase(p, 0.58, 0.72)) * 0.85
+              : 0.34 + easeOutCubic(phase(p, 0.61, 0.75)) * 0.85
       starship.setThrottle(throttle, timeSec)
-      inlayMat.emissiveIntensity = 0.28 + beamPower * 0.55
+      inlayMat.emissiveIntensity = emblemReveal * (0.34 + beamPower * 0.55)
 
-      const galleryFade = 1 - easeInOutCubic(phase(p, 0.59, 0.67))
+      const galleryFade = 1 - easeInOutCubic(phase(p, 0.62, 0.7))
       starportGroup.visible = galleryFade > 0.01
-      floorMat.opacity = galleryFade
-      inlayMat.opacity = galleryFade
+      floorMat.opacity = floorReveal * galleryFade
+      inlayMat.opacity = emblemReveal * galleryFade
 
       // -----------------------------------------------------------------------
-      // SCATTERED ANIMALS LIFTED UP TOGETHER SIMULTANEOUSLY!
-      // ("开头小动物不需要去排好队，可以零散在各个地方，可以同时去吸收几个一起上去")
+      // STAGGERED ANIMAL ENTRANCE & SIMULTANEOUS TRACTOR-BEAM LIFT
       // -----------------------------------------------------------------------
       animals.forEach((a, idx) => {
         const { spec } = a
-        const roamProg = easeOutCubic(phase(p, 0.0, 0.24))
+        const enterStart = 0.085 + idx * 0.016
+        const enterProg = easeOutCubic(phase(p, enterStart, enterStart + 0.075))
+        const roamProg = easeOutCubic(phase(p, enterStart, 0.3))
 
-        // All 5 animals float upward together during p = 0.31 .. 0.56 with slight natural stagger!
-        const liftStart = 0.31 + spec.liftDelay
-        const liftEnd = liftStart + 0.21
+        // All 5 animals float upward together during p = 0.36 .. 0.60 with slight natural stagger!
+        const liftStart = 0.36 + spec.liftDelay
+        const liftEnd = liftStart + 0.2
         const liftProg = clamp((p - liftStart) / (liftEnd - liftStart), 0, 1)
 
-        if (liftProg >= 1) {
+        if (enterProg <= 0.005 || liftProg >= 1) {
           a.group.visible = false
           return
         }
@@ -962,10 +969,10 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         const groundX = lerp(spec.startX, spec.roamX, roamProg)
         const groundZ = lerp(spec.startZ, spec.roamZ, roamProg)
 
-        let isWalking = p < 0.23
+        let isWalking = p >= enterStart && p < 0.29
         let isLevitating = liftProg > 0.001
         let liftU = easeInOutCubic(liftProg)
-        let curScale = spec.scale
+        let curScale = spec.scale * enterProg
 
         if (!isLevitating) {
           tmpPos.set(groundX, 0, groundZ)
@@ -1015,8 +1022,8 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       // -----------------------------------------------------------------------
       // CAMERA CHOREOGRAPHY
       // -----------------------------------------------------------------------
-      const beamCam = easeInOutCubic(phase(p, 0.2, 0.36))
-      const mapCam = easeInOutCubic(phase(p, 0.6, 0.72))
+      const beamCam = easeInOutCubic(phase(p, 0.25, 0.41))
+      const mapCam = easeInOutCubic(phase(p, 0.63, 0.74))
       const diveToShip = easeInOutCubic(phase(p, 0.93, 1.0))
 
       const aspectZoom = width < 900 ? 1.22 : 1.0

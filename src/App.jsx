@@ -9,6 +9,7 @@ import { AmbientChordPlayer } from './AmbientAudio'
 import CursorLens from './CursorLens'
 import GalacticMainStage, { GALACTIC_DESTINATIONS } from './GalacticMainStage'
 import OpeningMotion from './OpeningMotion'
+import { preloadPrimaryPlanetTextures } from './RealisticCosmos'
 
 const PlanetStandalonePage = lazy(() => import('./PlanetPages'))
 const NewWorldFinale = lazy(() => import('./NewWorldFinale'))
@@ -62,6 +63,8 @@ export default function App() {
     languageOptions.find((item) => item.code === language) || languageOptions[0]
 
   useEffect(() => {
+    // Immediately start downloading & decoding 2K WebP planet textures at t=0ms during the opening prelude
+    preloadPrimaryPlanetTextures()
     const player = new AmbientChordPlayer()
     audioRef.current = player
     player.start()

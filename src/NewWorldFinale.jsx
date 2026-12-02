@@ -22,38 +22,15 @@ const HANDWRITING_STAR_FRAG = /* glsl */ `
   uniform sampler2D uVideoTex;
   uniform float uReveal;
   uniform float uTime;
-  uniform vec4 uDotInfo; // xy = exact UV center of 'better.' first dot, z = horizontal step, w = enabled
   varying vec2 vUv;
 
   void main() {
-    // Wide border mask so right-side ellipsis dots are NEVER clipped!
     float edgeX = smoothstep(0.0, 0.012, vUv.x) * smoothstep(1.0, 0.992, vUv.x);
     float edgeY = smoothstep(0.0, 0.025, vUv.y) * smoothstep(1.0, 0.975, vUv.y);
     float borderMask = edgeX * edgeY;
 
     vec4 vid = texture2D(uVideoTex, vUv);
     float lum = max(vid.r, max(vid.g, vid.b));
-
-    // Restore the 2nd & 3rd handwritten dots after "better." by cloning the user's real 1st dot stroke!
-    if (uDotInfo.w > 0.5) {
-      vec2 dot1Center = uDotInfo.xy;
-      float stepU = uDotInfo.z;
-      vec2 boxHalf = vec2(0.0062, 0.014);
-
-      vec2 shift2 = vec2(stepU, 0.0008);
-      vec2 src2 = vUv - shift2;
-      if (abs(src2.x - dot1Center.x) < boxHalf.x && abs(src2.y - dot1Center.y) < boxHalf.y) {
-        vec4 s2 = texture2D(uVideoTex, src2);
-        lum = max(lum, max(s2.r, max(s2.g, s2.b)));
-      }
-
-      vec2 shift3 = vec2(stepU * 2.02, -0.0006);
-      vec2 src3 = vUv - shift3;
-      if (abs(src3.x - dot1Center.x) < boxHalf.x && abs(src3.y - dot1Center.y) < boxHalf.y) {
-        vec4 s3 = texture2D(uVideoTex, src3);
-        lum = max(lum, max(s3.r, max(s3.g, s3.b)));
-      }
-    }
 
     float halo = smoothstep(0.05, 0.42, lum);
     float core = smoothstep(0.26, 0.76, lum);
@@ -75,7 +52,6 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
   const exitingRef = useRef(isExiting)
   exitingRef.current = isExiting
   const revealUniformRef = useRef({ value: 0 })
-  const dotInfoUniformRef = useRef({ value: new THREE.Vector4(0.884, 0.592, 0.0135, 1.0) })
 
   const [stagePhase, setStagePhase] = useState('emerge')
   const [signatureFinished, setSignatureFinished] = useState(false)
@@ -91,106 +67,17 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
     return () => window.removeEventListener('keydown', onKey)
   }, [onBackToGalaxy])
 
-  // Defer video buffering & dot-probe until 2.4s AFTER mount so the Star Trek warp-in runs at a locked 60fps with ZERO media I/O hitch!
+  // Defer video buffering until 2.4s AFTER mount so the Star Trek warp-in runs at a locked 60fps with ZERO media I/O hitch!
   useEffect(() => {
-    let cancelled = false
-    let probe = null
-
-    const cleanupProbe = () => {
-      if (!probe) return
-      probe.removeAttribute('src')
-      probe.load()
-      probe = null
-    }
-
     const deferTimer = window.setTimeout(() => {
-      if (cancelled) return
       if (videoRef.current) {
         videoRef.current.preload = 'auto'
         videoRef.current.load()
       }
-
-      probe = document.createElement('video')
-      probe.muted = true
-      probe.playsInline = true
-      probe.preload = 'auto'
-      probe.src = '/assets/ending-handwriting.m4v'
-
-      const onSeeked = () => {
-        if (cancelled || !probe) return
-        try {
-          const cw = 480
-          const ch = 295
-          const c = document.createElement('canvas')
-          c.width = cw
-          c.height = ch
-          const ctx = c.getContext('2d')
-          ctx.drawImage(probe, 0, 0, cw, ch)
-          const img = ctx.getImageData(0, 0, cw, ch).data
-
-          const y0 = Math.floor(ch * 0.33)
-          const y1 = Math.floor(ch * 0.49)
-          const xStart = Math.floor(cw * 0.97)
-          const xEnd = Math.floor(cw * 0.78)
-
-          let dotMaxX = -1
-          let dotMinX = -1
-          for (let x = xStart; x >= xEnd; x -= 1) {
-            let colBright = 0
-            for (let y = y0; y <= y1; y += 1) {
-              const idx = (y * cw + x) * 4
-              if (img[idx] > colBright) colBright = img[idx]
-            }
-            if (colBright > 95) {
-              if (dotMaxX === -1) dotMaxX = x
-              dotMinX = x
-            } else if (dotMaxX !== -1 && dotMinX - x >= 3) {
-              break
-            }
-          }
-
-          if (dotMaxX !== -1 && dotMinX !== -1 && dotMaxX - dotMinX <= 12) {
-            let sumW = 0
-            let sumX = 0
-            let sumY = 0
-            for (let y = y0; y <= y1; y += 1) {
-              for (let x = dotMinX - 1; x <= dotMaxX + 1; x += 1) {
-                const w = img[(y * cw + x) * 4]
-                if (w > 50) {
-                  sumW += w
-                  sumX += x * w
-                  sumY += y * w
-                }
-              }
-            }
-            if (sumW > 0) {
-              const uCenter = sumX / sumW / cw
-              const vCenter = 1.0 - sumY / sumW / ch
-              dotInfoUniformRef.current.value.set(uCenter, vCenter, 0.0136, 1.0)
-            }
-          }
-        } catch {
-          // Fallback coordinates remain active
-        }
-        cleanupProbe()
-      }
-
-      const onLoadedMetadata = () => {
-        if (cancelled || !probe) return
-        if (Number.isFinite(probe.duration) && probe.duration > 1) {
-          probe.currentTime = Math.max(0, probe.duration - 0.12)
-        }
-      }
-
-      probe.addEventListener('loadedmetadata', onLoadedMetadata, { once: true })
-      probe.addEventListener('seeked', onSeeked, { once: true })
-      probe.load()
     }, 2400)
 
     return () => {
-      cancelled = true
       window.clearTimeout(deferTimer)
-      cleanupProbe()
     }
   }, [])
 
@@ -352,7 +239,6 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
           uVideoTex: { value: videoTex },
           uReveal: revealUniformRef.current,
           uTime: { value: 0 },
-          uDotInfo: dotInfoUniformRef.current,
         },
         transparent: true,
         blending: THREE.AdditiveBlending,
@@ -604,7 +490,7 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
                 <p className="starwars-crawl-line starwars-crawl-line--lead">
                   This is the start of something good...
                 </p>
-                <p className="starwars-crawl-line">and it will get better...</p>
+                <p className="starwars-crawl-line">and it will get better.</p>
                 <p className="starwars-crawl-line starwars-crawl-line--thanks">thank you,</p>
                 <p className="starwars-crawl-line starwars-crawl-line--sign">Quan Zhong.</p>
               </div>
