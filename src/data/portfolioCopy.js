@@ -526,8 +526,8 @@ export const copyByLanguage = {
               body: '大一暑假进入大数据事业部，把平时练习的数据处理方法用在实习工作中。',
             },
             {
-              title: '大二接任社团负责人',
-              body: '成为 UCL 环球中国研究社第二任社长，开始带领社团。',
+              title: '担任 UCL 环球中国研究社主席',
+              body: '大二接任第二任主席，带领 16 人团队举办 12 场跨校学术活动与论坛（吸引 UCL、LSE、KCL 2000 余名学生参与）；从零创建社团小红书账号并邀请百万粉丝留学博主来校演讲，重组部门分工并引入数据驱动运营机制，实现会员数量增长 120%。',
             },
             {
               title: '“一带一路”青年创意国际挑战赛二等奖',
@@ -1108,8 +1108,8 @@ export const copyByLanguage = {
               body: '大一暑假進入大數據事業部，把平時練習的資料處理方法用在實習工作中。',
             },
             {
-              title: '大二接任社團負責人',
-              body: '成為 UCL 環球中國研究社第二任社長，開始帶領社團。',
+              title: '擔任 UCL 環球中國研究社主席',
+              body: '大二接任第二任主席，帶領 16 人團隊舉辦 12 場跨校學術活動與論壇（吸引 UCL、LSE、KCL 2000 餘名學生參與）；從零建立社團小紅書帳號並邀請百萬粉絲留學博主來校演講，重組部門分工並引入數據驅動營運機制，實現會員數量增長 120%。',
             },
             {
               title: '「一帶一路」青年創意國際挑戰賽二等獎',
@@ -1684,8 +1684,8 @@ export const copyByLanguage = {
               body: 'Joined a Big Data division over freshman summer, applying Python data-wrangling workflows in production.',
             },
             {
-              title: 'Elected Society President at UCL',
-              body: 'Became the second President of the UCL Global China Research Society in Year 2.',
+              title: 'President, UCL Global China Research Society',
+              body: 'Led a 16-member team to host 12 cross-university academic forums attracting 2,000+ students across UCL, LSE, and KCL; launched the society’s Xiaohongshu channel, invited a 1M+-follower creator to speak on campus, restructured departments with data-driven operations, and grew membership by 120%.',
             },
             {
               title: 'Second Prize · Belt & Road Youth Creativity Challenge',
@@ -2261,8 +2261,8 @@ export const copyByLanguage = {
               body: 'Application concrète des méthodes de traitement de données durant l’été de L1.',
             },
             {
-              title: 'Président d’association étudiante à l’UCL',
-              body: 'Deuxième président de l’UCL Global China Research Society en L2.',
+              title: 'Président, UCL Global China Research Society',
+              body: 'À la tête d’une équipe de 16 personnes, organisation de 12 forums académiques réunissant plus de 2 000 étudiants (UCL, LSE, KCL) ; lancement du compte Xiaohongshu, invitation d’un créateur à plus d’un million d’abonnés, refonte des pôles par la donnée et hausse de 120 % des membres.',
             },
             {
               title: 'Deuxième prix · Défi International Belt & Road',
