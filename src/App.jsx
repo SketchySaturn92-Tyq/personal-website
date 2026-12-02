@@ -51,14 +51,14 @@ export default function App() {
   })
   const [loadingFading, setLoadingFading] = useState(false)
   const [loadProgress, setLoadProgress] = useState(0)
+  const stagePrewarmedRef = useRef(false)
 
   const [introActive, setIntroActive] = useState(false)
-  // Mount the galactic stage early, behind the opening overlay, so the one-off
-  // cost (WebGL context, 18.5k starfield, every planet mesh, shader compile)
-  // is paid while the opening animation still covers the screen. It stays
-  // paused (no rAF loop) until the portal opens, so it cannot steal frames.
-  const [stageMounted, setStageMounted] = useState(() => !loadingActive)
-  // Becomes true when the ship actually departs: only then does the stage render.
+  // Mount the galactic stage IMMEDIATELY behind the pure-black preloader so WebGL,
+  // 18.5k starfield, every planet mesh, solar orrery, and shader compilation all
+  // execute aggressively during the black progress-bar screen!
+  const [stageMounted] = useState(true)
+  // Becomes true when the ship actually departs: only then does the 60fps loop run.
   const [stageLive, setStageLive] = useState(() => !loadingActive)
 
   const [language, setLanguage] = useState(() => {
@@ -87,51 +87,66 @@ export default function App() {
     window.localStorage.setItem('portfolio-language', language)
   }, [currentLanguage.htmlLang, language])
 
-  // Phase 1: Controlled preloading screen with real texture progress bar.
-  // Preloads as many planetary textures & route chunks as possible within a
-  // bounded window (~0.9s - 2.8s), then hands off to OpeningMotion while any
-  // remaining textures + WebGL shader compilation finish in the background.
+  // Phase 1: Full-screen pure-black progress bar BEFORE "SketchySaturn92".
+  // Aggressively preloads space content (15 planetary textures + 5 route chunks +
+  // GalacticMainStage WebGL scene & shaders) behind a pure #000000 screen, then
+  // reveals OpeningMotion ("SketchySaturn92" -> edge-walking animals -> liftoff)
+  // while any remaining textures finish seamlessly in the background.
   useEffect(() => {
     if (!loadingActive) return undefined
 
     let cancelled = false
     let textureRatio = 0
+    let chunksLoaded = 0
+    const totalChunks = 5
     let finished = false
     const startMs = performance.now()
 
-    // Start loading all 15 planetary textures & prefetching route chunks right away
     preloadPlanetTextures((ratio) => {
       textureRatio = ratio
     })
-    import('./NewWorldFinale')
-    import('./PlanetPages')
-    import('./BlackHoleShaderStage')
+
+    const bumpChunk = () => {
+      chunksLoaded += 1
+    }
+    import('./NewWorldFinale').then(bumpChunk).catch(bumpChunk)
+    import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
+    import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
+    import('./PaperPreview').then(bumpChunk).catch(bumpChunk)
+    import('./CertificateQuickLook').then(bumpChunk).catch(bumpChunk)
 
     const finishLoading = () => {
       if (finished || cancelled) return
       finished = true
       setLoadProgress(100)
-      setLoadingFading(true)
+      // Mount OpeningMotion behind the pure-black loader right as it hits 100%,
+      // then fade out the black screen cleanly to reveal SketchySaturn92 solo!
       setIntroActive(true)
       window.setTimeout(() => {
+        if (!cancelled) setLoadingFading(true)
+      }, 90)
+      window.setTimeout(() => {
         if (!cancelled) setLoadingActive(false)
-      }, 340)
+      }, 560)
     }
 
     let rafId = 0
     const tick = () => {
       if (cancelled || finished) return
       const elapsed = performance.now() - startMs
-      // Smoothly blend real texture progress with a gentle time-floor creep
-      const timeCreep = Math.min(0.88, (elapsed / 2800) * 0.88)
-      const target = Math.min(99, Math.round(Math.max(textureRatio * 100, timeCreep * 100)))
+      const stageScore = stagePrewarmedRef.current ? 1 : Math.min(0.8, elapsed / 1200)
+      const chunkScore = chunksLoaded / totalChunks
+      const realWeighted = textureRatio * 0.65 + stageScore * 0.2 + chunkScore * 0.15
+      const timeCreep = Math.min(0.9, (elapsed / 3000) * 0.9)
+      const target = Math.min(99, Math.round(Math.max(realWeighted * 100, timeCreep * 100)))
       setLoadProgress((prev) => (target > prev ? target : prev))
 
-      const allReady = textureRatio >= 1 && elapsed >= 850
-      const partialReady = textureRatio >= 0.45 && elapsed >= 2200
-      const maxElapsed = elapsed >= 2800
+      const allReady =
+        textureRatio >= 1 && stagePrewarmedRef.current && chunksLoaded >= totalChunks && elapsed >= 1150
+      const strongReady = realWeighted >= 0.62 && elapsed >= 2300
+      const maxElapsed = elapsed >= 3100
 
-      if (allReady || partialReady || maxElapsed) {
+      if (allReady || strongReady || maxElapsed) {
         finishLoading()
         return
       }
@@ -144,16 +159,6 @@ export default function App() {
       window.cancelAnimationFrame(rafId)
     }
   }, [loadingActive])
-
-  // Start building the galactic stage right after the opening overlay paints
-  // its first frame. The heavy work (WebGL context, 18.5k starfield,
-  // every planet mesh, shader programs) then happens behind the opening
-  // animation so 100% of space is ready the instant the ship arrives.
-  useEffect(() => {
-    if (!introActive) return undefined
-    const timer = window.setTimeout(() => setStageMounted(true), 140)
-    return () => window.clearTimeout(timer)
-  }, [introActive])
 
   const toggleSound = () => {
     const player = audioRef.current
@@ -292,9 +297,6 @@ export default function App() {
             }
           >
             <div className="space-loader__inner">
-              <div className="space-loader__brand">
-                SS<span className="studio-wordmark__dot">92.</span>
-              </div>
               <div className="space-loader__track">
                 <div
                   className="space-loader__fill"
@@ -304,12 +306,12 @@ export default function App() {
               <div className="space-loader__meta">
                 <span>
                   {language === 'en'
-                    ? 'CALIBRATING STARFIELD & PLANETARY TEXTURES'
+                    ? 'LOADING COSMOS'
                     : language === 'fr'
-                      ? 'CALIBRAGE DES ÉTOILES ET TEXTURES PLANÉTAIRES'
+                      ? 'CHARGEMENT DU COSMOS'
                       : language === 'zhHant'
-                        ? '正在校準星空與行星貼圖'
-                        : '正在校准星空与行星贴图'}
+                        ? '正在預載深空資源'
+                        : '正在预载深空资源'}
                 </span>
                 <span className="space-loader__pct">{loadProgress}%</span>
               </div>
@@ -441,6 +443,9 @@ export default function App() {
               galaxyProgressRef.current = lastT
               setIsExitingPlanet(false)
               setActivePlanetId(planetId)
+            }}
+            onStagePrewarmed={() => {
+              stagePrewarmedRef.current = true
             }}
           />
         )}

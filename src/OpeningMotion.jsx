@@ -511,7 +511,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     reg(inscriptionTextures.colorTex)
     reg(inscriptionTextures.emissiveTex)
 
-    const floorGeo = reg(new THREE.PlaneGeometry(28, 28))
+    const floorGeo = reg(new THREE.PlaneGeometry(36, 36))
     const floorMat = reg(
       new THREE.MeshStandardMaterial({
         map: floorColorTex,
@@ -684,15 +684,16 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     starship.group.visible = false
     scene.add(starship.group)
 
-    // Animals start at the outer edges of the map (outside the clearing)
-    // and walk/trot inward to scattered positions around the starport floor!
+    // Animals start right outside the viewport edges on all sides and walk/trot
+    // onto the floor AFTER "SketchySaturn92" has been revealed solo!
     const animalSpecs = [
       {
         species: 'raccoon',
-        startX: 9.8,
-        startZ: 5.2,
+        startX: 8.4,
+        startZ: 2.1,
         roamX: 1.05,
         roamZ: 0.65,
+        entryDelay: 0.0,
         liftDelay: 0.0,
         strideFreq: 9.6,
         strideAmp: 0.45,
@@ -707,11 +708,12 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'shiba',
-        startX: -1.8,
-        startZ: 9.6,
+        startX: -1.15,
+        startZ: 5.55,
         roamX: -0.18,
         roamZ: 1.25,
-        liftDelay: 0.025,
+        entryDelay: 0.015,
+        liftDelay: 0.022,
         strideFreq: 10.2,
         strideAmp: 0.46,
         tailFreq: 9.4,
@@ -725,11 +727,12 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'bunny',
-        startX: -9.6,
-        startZ: 4.8,
+        startX: -8.4,
+        startZ: 2.1,
         roamX: -1.18,
         roamZ: 0.72,
-        liftDelay: 0.012,
+        entryDelay: 0.008,
+        liftDelay: 0.01,
         strideFreq: 9.0,
         strideAmp: 0.4,
         tailFreq: 6.0,
@@ -743,11 +746,12 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'cat',
-        startX: -8.8,
-        startZ: -4.2,
+        startX: -9.4,
+        startZ: -1.55,
         roamX: -0.92,
         roamZ: -0.32,
-        liftDelay: 0.042,
+        entryDelay: 0.026,
+        liftDelay: 0.036,
         strideFreq: 9.4,
         strideAmp: 0.42,
         tailFreq: 3.8,
@@ -762,11 +766,12 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       },
       {
         species: 'fox',
-        startX: 9.2,
-        startZ: -3.8,
+        startX: 9.4,
+        startZ: -1.45,
         roamX: 0.88,
         roamZ: -0.24,
-        liftDelay: 0.032,
+        entryDelay: 0.02,
+        liftDelay: 0.028,
         strideFreq: 9.8,
         strideAmp: 0.44,
         tailFreq: 4.8,
@@ -783,6 +788,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     const animals = animalSpecs.map((spec) => {
       const a = createClayAnimal(spec, trackedDisposables)
       a.group.position.set(spec.startX, 0, spec.startZ)
+      a.group.visible = false
       starportGroup.add(a.group)
       return a
     })
@@ -840,17 +846,20 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
 
       // -----------------------------------------------------------------------
       // SPACECRAFT HOVER & SLOW, SERENE PLANAR SOLAR SYSTEM GLIDE
-      // ("飞机在星轨平面的移动可以不要那么快，慢一点")
+      // Act 1 (p = 0.00..0.13): Solo reveal of "SketchySaturn92"
+      // Act 2 (p = 0.13..0.35): Animals walk in from screen/map edges
+      // Act 3 (p = 0.24..0.61): Starship descends & lifts all animals together
+      // Act 4 (p = 0.61..1.00): Liftoff & solar system chart glide into space
       // -----------------------------------------------------------------------
-      const hoverArrive = easeOutQuart(phase(p, 0.14, 0.29))
-      const liftoffClimb = easeInOutCubic(phase(p, 0.58, 0.67))
-      const chartCruise = easeInOutCubic(phase(p, 0.66, 0.99))
+      const hoverArrive = easeOutQuart(phase(p, 0.23, 0.36))
+      const liftoffClimb = easeInOutCubic(phase(p, 0.6, 0.68))
+      const chartCruise = easeInOutCubic(phase(p, 0.67, 0.99))
       const hoverBob = Math.sin(timeSec * 2.5) * 0.075 * (1 - liftoffClimb)
 
       let currentBellyY = SHIP_HOVER_Y + hoverBob - 0.32
 
-      if (p < 0.66) {
-        starship.group.visible = p >= 0.135
+      if (p < 0.67) {
+        starship.group.visible = p >= 0.22
         const shipX =
           lerp(5.6, SHIP_HOVER_X, hoverArrive) + liftoffClimb * (earthWorldPos.x - SHIP_HOVER_X)
         const shipY =
@@ -890,9 +899,9 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         starship.group.scale.setScalar(0.42)
       }
 
-      // Wide UFO Tractor Beam (active p = 0.26 .. 0.58)
+      // Wide UFO Tractor Beam (active p = 0.34 .. 0.61)
       const beamPower =
-        easeOutCubic(phase(p, 0.26, 0.32)) * (1 - easeInOutCubic(phase(p, 0.55, 0.6)))
+        easeOutCubic(phase(p, 0.34, 0.39)) * (1 - easeInOutCubic(phase(p, 0.57, 0.62)))
       tractorBeamGroup.visible = beamPower > 0.01
       starship.setTractorEmitter(beamPower * 1.2)
 
@@ -926,32 +935,41 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       }
 
       const throttle =
-        p < 0.135
+        p < 0.22
           ? 0
-          : p < 0.29
+          : p < 0.36
             ? 0.32 * (1 - hoverArrive * 0.72)
-            : p < 0.58
+            : p < 0.6
               ? 0.08
-              : 0.34 + easeOutCubic(phase(p, 0.58, 0.72)) * 0.85
+              : 0.34 + easeOutCubic(phase(p, 0.6, 0.73)) * 0.85
       starship.setThrottle(throttle, timeSec)
-      inlayMat.emissiveIntensity = 0.28 + beamPower * 0.55
 
-      const galleryFade = 1 - easeInOutCubic(phase(p, 0.59, 0.67))
+      // Solo reveal of SketchySaturn92 first (p = 0.00..0.11), then fade out on liftoff
+      const floorIntro = easeOutCubic(phase(p, 0.0, 0.07))
+      const inlayIntro = easeOutCubic(phase(p, 0.015, 0.105))
+      const galleryFade = 1 - easeInOutCubic(phase(p, 0.61, 0.68))
       starportGroup.visible = galleryFade > 0.01
-      floorMat.opacity = galleryFade
-      inlayMat.opacity = galleryFade
+      floorMat.opacity = floorIntro * galleryFade
+      inlayMat.opacity = inlayIntro * galleryFade
+      inlayMat.emissiveIntensity = (0.28 + 0.14 * Math.sin(phase(p, 0.02, 0.14) * Math.PI)) * inlayIntro + beamPower * 0.55
 
       // -----------------------------------------------------------------------
-      // SCATTERED ANIMALS LIFTED UP TOGETHER SIMULTANEOUSLY!
-      // ("开头小动物不需要去排好队，可以零散在各个地方，可以同时去吸收几个一起上去")
+      // ANIMALS WALK IN AFTER SketchySaturn92 REVEAL, THEN FLOAT UP TOGETHER!
       // -----------------------------------------------------------------------
       animals.forEach((a, idx) => {
         const { spec } = a
-        const roamProg = easeOutCubic(phase(p, 0.0, 0.27))
+        const walkStart = 0.125 + (spec.entryDelay || 0)
+        const walkEnd = 0.34
+        if (p < walkStart) {
+          a.group.visible = false
+          return
+        }
 
-        // All 5 animals float upward together during p = 0.31 .. 0.56 with slight natural stagger!
-        const liftStart = 0.31 + spec.liftDelay
-        const liftEnd = liftStart + 0.21
+        const roamProg = easeOutCubic(phase(p, walkStart, walkEnd))
+
+        // All 5 animals float upward together during p = 0.37 .. 0.59 with slight natural stagger!
+        const liftStart = 0.37 + spec.liftDelay
+        const liftEnd = liftStart + 0.19
         const liftProg = clamp((p - liftStart) / (liftEnd - liftStart), 0, 1)
 
         if (liftProg >= 1) {
@@ -963,7 +981,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         const groundX = lerp(spec.startX, spec.roamX, roamProg)
         const groundZ = lerp(spec.startZ, spec.roamZ, roamProg)
 
-        let isWalking = p < 0.275
+        let isWalking = p >= walkStart && p < walkEnd + 0.005
         let isLevitating = liftProg > 0.001
         let liftU = easeInOutCubic(liftProg)
         let curScale = spec.scale
@@ -1016,8 +1034,8 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       // -----------------------------------------------------------------------
       // CAMERA CHOREOGRAPHY
       // -----------------------------------------------------------------------
-      const beamCam = easeInOutCubic(phase(p, 0.2, 0.36))
-      const mapCam = easeInOutCubic(phase(p, 0.6, 0.72))
+      const beamCam = easeInOutCubic(phase(p, 0.26, 0.42))
+      const mapCam = easeInOutCubic(phase(p, 0.61, 0.73))
       const diveToShip = easeInOutCubic(phase(p, 0.93, 1.0))
 
       const aspectZoom = width < 900 ? 1.22 : 1.0

@@ -275,6 +275,7 @@ export default function GalacticMainStage({
   onProgressChange,
   onBlackHoleDive,
   onEnterPlanet,
+  onStagePrewarmed,
 }) {
   const wrapRef = useRef(null)
   const portalBloomRef = useRef(null)
@@ -1387,14 +1388,18 @@ export default function GalacticMainStage({
         .compileAsync(scene, camera)
         .then(() => {
           if (pausedRef.current) renderer.render(scene, camera)
+          onStagePrewarmed?.()
         })
-        .catch(() => {})
+        .catch(() => {
+          onStagePrewarmed?.()
+        })
     } else {
       try {
         renderer.compile(scene, camera)
       } catch {
         // 某些驱动不支持预编译，忽略即可
       }
+      onStagePrewarmed?.()
     }
 
     renderStep(performance.now())
