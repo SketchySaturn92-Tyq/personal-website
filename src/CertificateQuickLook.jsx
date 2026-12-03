@@ -200,7 +200,7 @@ function CertificateQuickLook({ item, ariaLabel, closeLabel, onClose }) {
         onClick={close}
         aria-label={closeLabel}
       >
-        <img ref={imageRef} src={item.image} alt={item.title} />
+        <img ref={imageRef} src={item.image} alt={item.title} decoding="sync" />
       </button>
       <div className="certificate-quicklook__caption" ref={captionRef} aria-hidden="true">
         <strong>{item.title}</strong>

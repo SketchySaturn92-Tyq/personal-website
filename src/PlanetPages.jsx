@@ -99,6 +99,18 @@ export default function PlanetStandalonePage({
     [buildsSlot, standaloneProjects],
   )
 
+  // Preload & pre-decode full-res certificate images as soon as Jupiter opens
+  // so clicking any award pops up the high-res image instantaneously!
+  useEffect(() => {
+    if (planetId !== 'jupiter') return
+    Object.values(certificateAssetsById).forEach((asset) => {
+      if (!asset?.image) return
+      const img = new Image()
+      img.src = asset.image
+      img.decode?.().catch(() => {})
+    })
+  }, [planetId])
+
   const handleOpenProof = (event, proof) => {
     event.preventDefault()
     const asset = certificateAssetsById[proof.certId]

@@ -6,15 +6,15 @@ import ClickSpark from './components/ClickSpark'
 import Noise from './components/Noise'
 
 import { AmbientChordPlayer } from './AmbientAudio'
+import CertificateQuickLook from './CertificateQuickLook'
 import CursorLens from './CursorLens'
 import GalacticMainStage, { GALACTIC_DESTINATIONS } from './GalacticMainStage'
 import OpeningMotion from './OpeningMotion'
+import PaperPreview from './PaperPreview'
 import { preloadPlanetTextures } from './RealisticCosmos'
 
 const PlanetStandalonePage = lazy(() => import('./PlanetPages'))
 const NewWorldFinale = lazy(() => import('./NewWorldFinale'))
-const PaperPreview = lazy(() => import('./PaperPreview'))
-const CertificateQuickLook = lazy(() => import('./CertificateQuickLook'))
 
 import {
   copyByLanguage,
@@ -98,7 +98,7 @@ export default function App() {
     let cancelled = false
     let textureRatio = 0
     let chunksLoaded = 0
-    const totalChunks = 5
+    const totalChunks = 3
     let finished = false
     const startMs = performance.now()
 
@@ -112,8 +112,6 @@ export default function App() {
     import('./NewWorldFinale').then(bumpChunk).catch(bumpChunk)
     import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
     import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
-    import('./PaperPreview').then(bumpChunk).catch(bumpChunk)
-    import('./CertificateQuickLook').then(bumpChunk).catch(bumpChunk)
 
     const finishLoading = () => {
       if (finished || cancelled) return
@@ -472,20 +470,20 @@ export default function App() {
               onOpenCertificate={(cert) => setQuickLookCertificate(cert)}
             />
           )}
-
-          {quickLookCertificate && (
-            <CertificateQuickLook
-              item={quickLookCertificate}
-              ariaLabel={copy.quickLook.ariaLabel}
-              closeLabel={copy.quickLook.closeLabel}
-              onClose={() => setQuickLookCertificate(null)}
-            />
-          )}
-
-          {paperPreview && (
-            <PaperPreview paper={paperPreview} onClose={() => setPaperPreview(null)} />
-          )}
         </Suspense>
+
+        {quickLookCertificate && (
+          <CertificateQuickLook
+            item={quickLookCertificate}
+            ariaLabel={copy.quickLook.ariaLabel}
+            closeLabel={copy.quickLook.closeLabel}
+            onClose={() => setQuickLookCertificate(null)}
+          />
+        )}
+
+        {paperPreview && (
+          <PaperPreview paper={paperPreview} onClose={() => setPaperPreview(null)} />
+        )}
 
         {/* Unified High-Priority Fixed Bottom "返回航线" Dock — Always Above All Planet Content */}
         {activePlanetId !== null &&
