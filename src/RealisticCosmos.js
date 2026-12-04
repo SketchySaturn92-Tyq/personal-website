@@ -57,6 +57,10 @@ function markShared(item) {
   return item
 }
 
+const IS_MOBILE_GPU =
+  typeof window !== 'undefined' &&
+  (window.innerWidth <= 820 || window.matchMedia?.('(pointer: coarse)').matches)
+
 function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {}) {
   const key = `${filename}_${srgb ? 'srgb' : 'lin'}`
   if (TEXTURE_CACHE.has(key)) {
@@ -80,13 +84,23 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
   const tex = markShared(
     TEXTURE_LOADER.load(
       planetAssetUrl(filename),
-      () => settle(tex),
+      (loadedTex) => {
+        const img = loadedTex?.image
+        if (img && typeof img.decode === 'function') {
+          img
+            .decode()
+            .catch(() => {})
+            .finally(() => settle(tex))
+        } else {
+          settle(tex)
+        }
+      },
       undefined,
       () => settle(tex),
     ),
   )
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
-  tex.anisotropy = anisotropy
+  tex.anisotropy = IS_MOBILE_GPU ? Math.min(4, anisotropy) : anisotropy
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.ClampToEdgeWrapping
   tex.minFilter = THREE.LinearMipmapLinearFilter

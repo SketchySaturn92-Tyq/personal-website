@@ -412,21 +412,37 @@ function createClayAnimal(spec, trackedDisposables) {
   }
 }
 
-export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
+export default function OpeningMotion({
+  copy,
+  paused = false,
+  onOpeningPrewarmed,
+  onPortalOpen,
+  onComplete,
+}) {
   const stageRef = useRef(null)
   const webglWrapRef = useRef(null)
   const hudRef = useRef(null)
+  const wakePlayRef = useRef(null)
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
 
   const speedRef = useRef(1)
   const portalNotifiedRef = useRef(false)
   const completedRef = useRef(false)
 
-  const callbacksRef = useRef({ onPortalOpen, onComplete })
-  callbacksRef.current = { onPortalOpen, onComplete }
+  const callbacksRef = useRef({ onOpeningPrewarmed, onPortalOpen, onComplete })
+  callbacksRef.current = { onOpeningPrewarmed, onPortalOpen, onComplete }
+
+  useEffect(() => {
+    if (!paused) {
+      wakePlayRef.current?.()
+    }
+  }, [paused])
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) {
+      callbacksRef.current.onOpeningPrewarmed?.()
       callbacksRef.current.onPortalOpen?.()
       callbacksRef.current.onComplete?.()
       return undefined
@@ -438,16 +454,18 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
 
     let width = window.innerWidth
     let height = window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.35)
+    const isMobile = width <= 820 || window.matchMedia('(pointer: coarse)').matches
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.18 : 1.35)
 
     let renderer
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isMobile,
         alpha: false,
         powerPreference: 'high-performance',
       })
     } catch {
+      callbacksRef.current.onOpeningPrewarmed?.()
       callbacksRef.current.onPortalOpen?.()
       callbacksRef.current.onComplete?.()
       return undefined
@@ -459,7 +477,7 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.12
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
     wrap.appendChild(renderer.domElement)
     wrap.style.opacity = '1'
 
@@ -482,8 +500,8 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     const keyLight = new THREE.DirectionalLight('#fff2dc', 2.45)
     keyLight.position.set(6.4, 14.5, -1.8)
     keyLight.castShadow = true
-    keyLight.shadow.mapSize.width = 1024
-    keyLight.shadow.mapSize.height = 1024
+    keyLight.shadow.mapSize.width = isMobile ? 512 : 1024
+    keyLight.shadow.mapSize.height = isMobile ? 512 : 1024
     keyLight.shadow.camera.near = 2
     keyLight.shadow.camera.far = 38
     const shadowBound = 8.5
@@ -665,19 +683,12 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     starfield.material.uniforms.uOpacity.value = 0
     solarSystemStage.add(starfield.points)
 
-    // Defer building the 10-planet Orrery until 160ms after Frame 0 so initial webpage paint is instant!
-    let fullOrrery = null
-    const ensureFullOrrery = () => {
-      if (!fullOrrery) {
-        fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
-        solarSystemStage.add(fullOrrery.group)
-        preloadPrimaryPlanetTextures()
-      }
-      return fullOrrery
-    }
-    const warmupTimer = window.setTimeout(() => {
-      ensureFullOrrery()
-    }, 160)
+    // Build the full 10-planet Orrery immediately behind the black preloader
+    // so zero meshes or shaders ever build mid-animation!
+    let fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
+    solarSystemStage.add(fullOrrery.group)
+    preloadPrimaryPlanetTextures()
+    const ensureFullOrrery = () => fullOrrery
 
     const starship = createHeroSpacecraft(trackedDisposables)
     starship.group.scale.setScalar(SHIP_SCALE)
@@ -809,6 +820,23 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
     const tmpPos = new THREE.Vector3()
     const earthWorldPos = new THREE.Vector3()
     const marsWorldPos = new THREE.Vector3()
+    const depP0 = new THREE.Vector3()
+    const depMid = new THREE.Vector3()
+    const depCtrl = new THREE.Vector3()
+    const depP2 = new THREE.Vector3()
+    const depPt = new THREE.Vector3()
+    const depAhead = new THREE.Vector3()
+    const sampleQuadCurve = (t, out) => {
+      const inv = 1 - t
+      const w0 = inv * inv
+      const w1 = 2 * inv * t
+      const w2 = t * t
+      return out.set(
+        w0 * depP0.x + w1 * depCtrl.x + w2 * depP2.x,
+        w0 * depP0.y + w1 * depCtrl.y + w2 * depP2.y,
+        w0 * depP0.z + w1 * depCtrl.z + w2 * depP2.z,
+      )
+    }
 
     const renderFrame = (now) => {
       const dt = Math.min(50, Math.max(0, now - lastTime))
@@ -879,22 +907,31 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
 
       } else {
         // Gentle, unhurried glide outward from Earth partway toward Mars (~3.5x slower!)
+        // Zero per-frame heap allocations on mobile GPUs!
         starship.group.visible = true
-        const midStop = earthWorldPos.clone().lerp(marsWorldPos, 0.62).add(new THREE.Vector3(0.4, 0.42, -0.5))
-        const depCurve = new THREE.CatmullRomCurve3([
-          earthWorldPos.clone().add(new THREE.Vector3(0, 0.36, 0)),
-          earthWorldPos.clone().lerp(midStop, 0.48).add(new THREE.Vector3(0.25, 0.4, -0.25)),
-          midStop,
-        ])
+        depP0.set(earthWorldPos.x, earthWorldPos.y + 0.36, earthWorldPos.z)
+        depP2.copy(earthWorldPos).lerp(marsWorldPos, 0.62)
+        depP2.x += 0.4
+        depP2.y += 0.42
+        depP2.z -= 0.5
+        depMid.copy(earthWorldPos).lerp(depP2, 0.48)
+        depMid.x += 0.25
+        depMid.y += 0.4
+        depMid.z -= 0.25
+        depCtrl.set(
+          2 * depMid.x - 0.5 * (depP0.x + depP2.x),
+          2 * depMid.y - 0.5 * (depP0.y + depP2.y),
+          2 * depMid.z - 0.5 * (depP0.z + depP2.z),
+        )
         const uDep = clamp(chartCruise * 0.85, 0, 0.96)
-        const worldPt = depCurve.getPointAt(uDep)
-        const worldAhead = depCurve.getPointAt(Math.min(0.99, uDep + 0.03))
+        sampleQuadCurve(uDep, depPt)
+        sampleQuadCurve(Math.min(0.99, uDep + 0.03), depAhead)
 
-        starship.group.position.copy(worldPt)
+        starship.group.position.copy(depPt)
         starship.group.lookAt(
-          2 * worldPt.x - worldAhead.x,
-          2 * worldPt.y - worldAhead.y,
-          2 * worldPt.z - worldAhead.z,
+          2 * depPt.x - depAhead.x,
+          2 * depPt.y - depAhead.y,
+          2 * depPt.z - depAhead.z,
         )
         starship.group.scale.setScalar(0.42)
       }
@@ -1075,6 +1112,9 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
         hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.88, 0.96)))
       }
 
+      if (pausedRef.current) {
+        return
+      }
       if (p < 1) {
         rafId = window.requestAnimationFrame(renderFrame)
       } else if (!completedRef.current) {
@@ -1083,15 +1123,83 @@ export default function OpeningMotion({ copy, onPortalOpen, onComplete }) {
       }
     }
 
-    renderFrame(lastTime)
+    let disposed = false
+    let loopStarted = false
+    const startPlayback = () => {
+      if (disposed || loopStarted || pausedRef.current) return
+      loopStarted = true
+      lastTime = performance.now()
+      rafId = window.requestAnimationFrame(renderFrame)
+    }
+    wakePlayRef.current = startPlayback
+
+    // Pre-compile & upload EVERY group (atelier, animals, starship, tractor beam,
+    // and full 10-planet Solar System Orrery) into GPU VRAM behind the black screen!
+    const savedCulled = []
+    scene.traverse((obj) => {
+      if (obj.isMesh || obj.isPoints || obj.isLine) {
+        savedCulled.push([obj, obj.frustumCulled])
+        obj.frustumCulled = false
+      }
+    })
+    starportGroup.visible = true
+    animals.forEach((a) => {
+      a.group.visible = true
+    })
+    starship.group.visible = true
+    tractorBeamGroup.visible = true
+    solarSystemStage.visible = true
+    fullOrrery.update(0, 1)
+
+    const finishPrewarm = () => {
+      if (disposed) return
+      try {
+        renderer.render(scene, camera)
+      } catch {
+        // ignore prewarm render error
+      }
+      savedCulled.forEach(([obj, wasCulled]) => {
+        obj.frustumCulled = wasCulled
+      })
+      solarSystemStage.visible = false
+      tractorBeamGroup.visible = false
+      starship.group.visible = false
+      animals.forEach((a) => {
+        a.group.visible = false
+      })
+      // Render clean initial frame (p = 0)
+      lastTime = performance.now()
+      elapsed = 0
+      const wasPaused = pausedRef.current
+      pausedRef.current = true
+      renderFrame(lastTime)
+      pausedRef.current = wasPaused
+      callbacksRef.current.onOpeningPrewarmed?.()
+      if (!pausedRef.current) {
+        startPlayback()
+      }
+    }
+
+    if (typeof renderer.compileAsync === 'function') {
+      renderer.compileAsync(scene, camera).then(finishPrewarm).catch(finishPrewarm)
+    } else {
+      try {
+        renderer.compile(scene, camera)
+      } catch {
+        // ignore
+      }
+      finishPrewarm()
+    }
 
     return () => {
-      window.clearTimeout(warmupTimer)
+      disposed = true
+      wakePlayRef.current = null
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', handleResize)
       trackedDisposables.forEach((item) => {
         if (!item?.userData?.shared) item?.dispose?.()
       })
+      renderer.forceContextLoss?.()
       renderer.dispose()
       if (renderer.domElement.parentNode === wrap) {
         wrap.removeChild(renderer.domElement)

@@ -17,8 +17,10 @@ const PlanetStandalonePage = lazy(() => import('./PlanetPages'))
 const NewWorldFinale = lazy(() => import('./NewWorldFinale'))
 
 import {
+  certificateAssetsById,
   copyByLanguage,
   languageOptions,
+  nengwanGamesAssets,
   paperPreviewCopyByLanguage,
 } from './data/portfolioCopy'
 
@@ -51,14 +53,16 @@ export default function App() {
   })
   const [loadingFading, setLoadingFading] = useState(false)
   const [loadProgress, setLoadProgress] = useState(0)
+  const openingPrewarmedRef = useRef(false)
   const stagePrewarmedRef = useRef(false)
+  const phase2StartedRef = useRef(false)
 
-  const [introActive, setIntroActive] = useState(false)
-  // Mount the galactic stage IMMEDIATELY behind the pure-black preloader so WebGL,
-  // 18.5k starfield, every planet mesh, solar orrery, and shader compilation all
-  // execute aggressively during the black progress-bar screen!
-  const [stageMounted] = useState(true)
-  // Becomes true when the ship actually departs: only then does the 60fps loop run.
+  // Mounted sequentially behind the #000000 preloader AFTER all 15 planet textures
+  // decode, so both WebGL contexts compile textured shaders & upload mipmaps to VRAM
+  // before the opening animation starts playing!
+  const [introMounted, setIntroMounted] = useState(false)
+  const [introPlaying, setIntroPlaying] = useState(false)
+  const [stageMounted, setStageMounted] = useState(() => !loadingActive)
   const [stageLive, setStageLive] = useState(() => !loadingActive)
 
   const [language, setLanguage] = useState(() => {
@@ -87,65 +91,147 @@ export default function App() {
     window.localStorage.setItem('portfolio-language', language)
   }, [currentLanguage.htmlLang, language])
 
-  // Phase 1: Full-screen pure-black progress bar BEFORE "SketchySaturn92".
-  // Aggressively preloads space content (15 planetary textures + 5 route chunks +
-  // GalacticMainStage WebGL scene & shaders) behind a pure #000000 screen, then
-  // reveals OpeningMotion ("SketchySaturn92" -> edge-walking animals -> liftoff)
-  // while any remaining textures finish seamlessly in the background.
+  // =========================================================================
+  // STRICT TWO-PHASE LOADING PIPELINE (Zero Mobile Hitch Guarantee):
+  // Phase 1 (behind #000000 progress bar — waits until 100% complete!):
+  //   1) Fonts + ALL 15 planetary 2K textures downloaded & off-thread decoded
+  //   2) All non-"My Vision" planet chunks (PlanetPages + BlackHoleShaderStage)
+  //      & planet media (certificate thumbs/full-res + Nengwan covers) decoded
+  //   3) OpeningMotion mounted & GPU shaders/textures prewarmed in VRAM
+  //   4) GalacticMainStage mounted & GPU shaders/textures prewarmed in VRAM
+  // Phase 2 (triggered ONLY once animation playback begins):
+  //   - Loads "我的愿景" (NewWorldFinale chunk + ending-handwriting.m4v video)
+  // =========================================================================
   useEffect(() => {
     if (!loadingActive) return undefined
 
     let cancelled = false
+    let fontsDone = false
     let textureRatio = 0
     let chunksLoaded = 0
-    const totalChunks = 3
+    const totalChunks = 2
+    let mediaRatio = 0
+    let introMountTriggered = false
+    let stageMountTriggered = false
     let finished = false
     const startMs = performance.now()
 
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        fontsDone = true
+      }).catch(() => {
+        fontsDone = true
+      })
+    } else {
+      fontsDone = true
+    }
+
+    // 1. All 15 planetary textures
     preloadPlanetTextures((ratio) => {
       textureRatio = ratio
     })
 
+    // 2. Non-NewWorld route chunks (PlanetPages + BlackHoleShaderStage ONLY)
     const bumpChunk = () => {
       chunksLoaded += 1
     }
-    import('./NewWorldFinale').then(bumpChunk).catch(bumpChunk)
     import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
     import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
 
-    const finishLoading = () => {
+    // 3. Non-NewWorld planet images (Jupiter certificates + Saturn Nengwan covers)
+    const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+    const withBase = (p) => (p ? `${baseUrl}${String(p).replace(/^\//, '')}` : '')
+    const mediaUrls = [
+      withBase('/projects/nengwan/icon.png'),
+      ...nengwanGamesAssets.map((g) => withBase(g.image)),
+      ...Object.values(certificateAssetsById).flatMap((c) => [
+        withBase(c.thumb),
+        withBase(c.image),
+      ]),
+    ].filter(Boolean)
+    let mediaDoneCount = 0
+    if (mediaUrls.length === 0) {
+      mediaRatio = 1
+    } else {
+      mediaUrls.forEach((src) => {
+        const img = new Image()
+        const onSettled = () => {
+          mediaDoneCount += 1
+          mediaRatio = mediaDoneCount / mediaUrls.length
+        }
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img.decode().catch(() => {}).finally(onSettled)
+          } else {
+            onSettled()
+          }
+        }
+        img.onerror = onSettled
+        img.src = src
+      })
+    }
+
+    const finishPhase1 = () => {
       if (finished || cancelled) return
       finished = true
       setLoadProgress(100)
-      // Mount OpeningMotion behind the pure-black loader right as it hits 100%,
-      // then fade out the black screen cleanly to reveal SketchySaturn92 solo!
-      setIntroActive(true)
+      setIntroPlaying(true)
       window.setTimeout(() => {
         if (!cancelled) setLoadingFading(true)
-      }, 90)
+      }, 80)
       window.setTimeout(() => {
         if (!cancelled) setLoadingActive(false)
-      }, 560)
+      }, 540)
     }
 
     let rafId = 0
     const tick = () => {
       if (cancelled || finished) return
       const elapsed = performance.now() - startMs
-      const stageScore = stagePrewarmedRef.current ? 1 : Math.min(0.8, elapsed / 1200)
+
+      // Mount OpeningMotion as soon as fonts + all 15 planet textures are ready
+      if (!introMountTriggered && fontsDone && textureRatio >= 1) {
+        introMountTriggered = true
+        setIntroMounted(true)
+      }
+
+      // Mount GalacticMainStage right after OpeningMotion finishes its GPU prewarm
+      // so the two WebGL shader compilations never contend on mobile GPUs
+      if (!stageMountTriggered && openingPrewarmedRef.current) {
+        stageMountTriggered = true
+        setStageMounted(true)
+      }
+
+      const fontScore = fontsDone ? 1 : 0.4
       const chunkScore = chunksLoaded / totalChunks
-      const realWeighted = textureRatio * 0.65 + stageScore * 0.2 + chunkScore * 0.15
-      const timeCreep = Math.min(0.9, (elapsed / 3000) * 0.9)
-      const target = Math.min(99, Math.round(Math.max(realWeighted * 100, timeCreep * 100)))
+      const openingScore = openingPrewarmedRef.current ? 1 : introMountTriggered ? 0.45 : 0
+      const stageScore = stagePrewarmedRef.current ? 1 : stageMountTriggered ? 0.45 : 0
+
+      const realWeighted =
+        fontScore * 0.04 +
+        textureRatio * 0.50 +
+        chunkScore * 0.08 +
+        mediaRatio * 0.12 +
+        openingScore * 0.13 +
+        stageScore * 0.13
+
+      const target = Math.min(99, Math.round(realWeighted * 100))
       setLoadProgress((prev) => (target > prev ? target : prev))
 
-      const allReady =
-        textureRatio >= 1 && stagePrewarmedRef.current && chunksLoaded >= totalChunks && elapsed >= 1150
-      const strongReady = realWeighted >= 0.62 && elapsed >= 2300
-      const maxElapsed = elapsed >= 3100
+      const phase1Complete =
+        fontsDone &&
+        textureRatio >= 1 &&
+        chunksLoaded >= totalChunks &&
+        mediaRatio >= 1 &&
+        openingPrewarmedRef.current &&
+        stagePrewarmedRef.current &&
+        elapsed >= 900
 
-      if (allReady || strongReady || maxElapsed) {
-        finishLoading()
+      // 30s emergency safety valve only in case of dead offline socket
+      if (phase1Complete || elapsed >= 30000) {
+        if (!introMountTriggered) setIntroMounted(true)
+        if (!stageMountTriggered) setStageMounted(true)
+        finishPhase1()
         return
       }
       rafId = window.requestAnimationFrame(tick)
@@ -157,6 +243,22 @@ export default function App() {
       window.cancelAnimationFrame(rafId)
     }
   }, [loadingActive])
+
+  // Phase 2: Load "我的愿景" (NewWorldFinale + ending handwriting video) ONLY
+  // after Phase 1 finishes and the opening animation begins playing!
+  useEffect(() => {
+    if (loadingActive && !introPlaying) return undefined
+    if (phase2StartedRef.current) return undefined
+    phase2StartedRef.current = true
+    const timer = window.setTimeout(() => {
+      const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+      import('./NewWorldFinale').catch(() => {})
+      fetch(`${baseUrl}assets/ending-handwriting.m4v`, { cache: 'force-cache' })
+        .then((res) => res.arrayBuffer())
+        .catch(() => {})
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [loadingActive, introPlaying])
 
   const toggleSound = () => {
     const player = audioRef.current
@@ -317,13 +419,18 @@ export default function App() {
           </div>
         )}
 
-        {introActive && (
+        {introMounted && (
           <OpeningMotion
             copy={copy.opening}
+            paused={!introPlaying}
+            onOpeningPrewarmed={() => {
+              openingPrewarmedRef.current = true
+            }}
             onPortalOpen={() => setStageLive(true)}
             onComplete={() => {
               setStageLive(true)
-              setIntroActive(false)
+              setIntroPlaying(false)
+              setIntroMounted(false)
             }}
           />
         )}

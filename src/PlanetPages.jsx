@@ -286,7 +286,7 @@ export default function PlanetStandalonePage({
                                       width="54"
                                       height="38"
                                       alt=""
-                                      loading="lazy"
+                                      decoding="sync"
                                     />
                                     <em>{proof.label} ↗</em>
                                   </a>
@@ -418,7 +418,7 @@ export default function PlanetStandalonePage({
                       onPointerEnter={() => setActiveGameIdx(idx)}
                     >
                       <div className="nengwan-game-card__art">
-                        <img src={game.image} alt={game.title} loading="lazy" />
+                        <img src={game.image} alt={game.title} decoding="sync" />
                       </div>
                       <div className="nengwan-game-card__meta">
                         <strong>{game.title}</strong>

@@ -313,8 +313,18 @@ export default function GalacticMainStage({
   const [atStartGate, setAtStartGate] = useState(initialProgress < 0.06)
   const [warpingTo, setWarpingTo] = useState(null)
 
-  const callbacksRef = useRef({ onProgressChange, onBlackHoleDive, onEnterPlanet })
-  callbacksRef.current = { onProgressChange, onBlackHoleDive, onEnterPlanet }
+  const callbacksRef = useRef({
+    onProgressChange,
+    onBlackHoleDive,
+    onEnterPlanet,
+    onStagePrewarmed,
+  })
+  callbacksRef.current = {
+    onProgressChange,
+    onBlackHoleDive,
+    onEnterPlanet,
+    onStagePrewarmed,
+  }
 
   useEffect(() => {
     if (!flightCommand || flightCommand.nonce === 0) return
@@ -391,16 +401,18 @@ export default function GalacticMainStage({
 
     let width = window.innerWidth
     let height = window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.4)
+    const isMobile = width <= 820 || window.matchMedia('(pointer: coarse)').matches
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.18 : 1.4)
 
     let renderer
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isMobile,
         alpha: false,
         powerPreference: 'high-performance',
       })
     } catch {
+      callbacksRef.current.onStagePrewarmed?.()
       return undefined
     }
 
@@ -435,12 +447,12 @@ export default function GalacticMainStage({
     scene.add(backRim)
 
     const starfield = createRealisticStarfield(reg, {
-      count: 18500,
+      count: isMobile ? 11500 : 18500,
       zMin: -540,
       zMax: 145,
       spreadX: 430,
       spreadY: 270,
-      pixelRatio: window.devicePixelRatio || 1.6,
+      pixelRatio: dpr,
     })
     scene.add(starfield.points)
 
@@ -1380,35 +1392,61 @@ export default function GalacticMainStage({
       }
     })
 
-    // 着色器编译放在挂载阶段，并且用异步版本：three 会把编译任务分帧切片，
-    // 不阻塞主线程，这样起航那一刻就不用再现编译一遍。
-    ensureSolarOrrery()
+    // 着色器编译与全星体 2K 贴图显存上传全部放在纯黑预载阶段完成（临时关闭视锥剔除 + 打开平面星图），
+    // 确保无论手机端还是桌面端，进入太空与漫游全程 0 着色器重编译、0 贴图上传卡顿！
+    const orrery = ensureSolarOrrery()
+    orrery.update(0, 1)
+    const savedCulled = []
+    scene.traverse((obj) => {
+      if (obj.isMesh || obj.isPoints || obj.isLine) {
+        savedCulled.push([obj, obj.frustumCulled])
+        obj.frustumCulled = false
+      }
+    })
+    orreryStageGroup.visible = true
+    warpLines.visible = true
+    renderStep(performance.now())
+
+    let disposed = false
+    const finishStagePrewarm = () => {
+      if (disposed) return
+      try {
+        orreryStageGroup.visible = true
+        warpLines.visible = true
+        renderer.render(scene, camera)
+      } catch {
+        // ignore prewarm render error
+      }
+      savedCulled.forEach(([obj, wasCulled]) => {
+        obj.frustumCulled = wasCulled
+      })
+      orreryStageGroup.visible = false
+      warpLines.visible = false
+      renderStep(performance.now())
+      callbacksRef.current.onStagePrewarmed?.()
+    }
+
     if (typeof renderer.compileAsync === 'function') {
       renderer
         .compileAsync(scene, camera)
-        .then(() => {
-          if (pausedRef.current) renderer.render(scene, camera)
-          onStagePrewarmed?.()
-        })
-        .catch(() => {
-          onStagePrewarmed?.()
-        })
+        .then(finishStagePrewarm)
+        .catch(finishStagePrewarm)
     } else {
       try {
         renderer.compile(scene, camera)
       } catch {
         // 某些驱动不支持预编译，忽略即可
       }
-      onStagePrewarmed?.()
+      finishStagePrewarm()
     }
 
-    renderStep(performance.now())
     if (!pausedRef.current) {
       running = true
       rafId = window.requestAnimationFrame(animate)
     }
 
     return () => {
+      disposed = true
       unsubTex()
       wakeLoopRef.current = null
       window.cancelAnimationFrame(rafId)
