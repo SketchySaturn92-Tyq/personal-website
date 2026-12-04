@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,24 +7,142 @@
       name="description"
       content="钟全 Quan Zhong — UCL BSc & MSc Economics (First Class Honours), AI Growth Lead & Indie Maker."
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&family=Noto+Serif+SC:wght@300;400;500;600&family=Noto+Serif+TC:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="preload" as="image" type="image/webp" href="./textures/planets/sun.webp" />
-    <link rel="preload" as="image" type="image/webp" href="./textures/planets/earth_day.webp" />
-    <link rel="preload" as="image" type="image/webp" href="./textures/planets/mars.webp" />
-    <link rel="preload" as="image" type="image/webp" href="./textures/planets/jupiter.webp" />
-    <link rel="preload" as="image" type="image/webp" href="./textures/planets/saturn.webp" />
     <title>钟全 Quan Zhong — Economics × AI Growth × Creative Software</title>
-    <script type="module" crossorigin src="./assets/index-DmmNOKDY.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/vendor-ui-ChhscSTM.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-three-B0ZexDuF.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BRtxGkjR.css">
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #000000;
+        color: #f4f1ea;
+      }
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: grid;
+        place-items: center;
+        background: #000000;
+        color: #f4f1ea;
+        opacity: 1;
+        transition: opacity 460ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #boot-loader.is-fading {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-loader__inner {
+        width: min(320px, calc(100vw - 56px));
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .boot-loader__track {
+        position: relative;
+        width: 100%;
+        height: 2px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+      }
+      .boot-loader__fill {
+        position: absolute;
+        inset: 0;
+        transform-origin: left center;
+        transform: scaleX(0.01);
+        border-radius: 999px;
+        background: linear-gradient(90deg, #d6b482 0%, #f4e6cc 100%);
+        box-shadow: 0 0 12px rgba(229, 201, 155, 0.45);
+        transition: transform 110ms linear;
+      }
+      .boot-loader__meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+        letter-spacing: 0.14em;
+        color: rgba(244, 241, 234, 0.56);
+      }
+      .boot-loader__pct {
+        color: #e5c99b;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+    <script type="module" crossorigin src="/personal-website/assets/index-alsuACCx.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div
+      id="boot-loader"
+      role="progressbar"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="1"
+    >
+      <div class="boot-loader__inner">
+        <div class="boot-loader__track">
+          <div class="boot-loader__fill" id="boot-loader-fill"></div>
+        </div>
+        <div class="boot-loader__meta">
+          <span id="boot-loader-label">正在预载深空资源</span>
+          <span class="boot-loader__pct" id="boot-loader-pct">1%</span>
+        </div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script>
+      ;(function () {
+        var el = document.getElementById('boot-loader')
+        var fill = document.getElementById('boot-loader-fill')
+        var pctEl = document.getElementById('boot-loader-pct')
+        var labelEl = document.getElementById('boot-loader-label')
+        try {
+          var lang = localStorage.getItem('portfolio-language') || 'zh'
+          if (labelEl) {
+            labelEl.textContent =
+              lang === 'en'
+                ? 'LOADING COSMOS'
+                : lang === 'fr'
+                  ? 'CHARGEMENT DU COSMOS'
+                  : lang === 'zhHant'
+                    ? '正在預載深空資源'
+                    : '正在预载深空资源'
+          }
+        } catch (e) {}
+        var cur = 1
+        function setPct(next) {
+          var v = Math.max(cur, Math.min(100, Math.round(next)))
+          cur = v
+          if (fill) fill.style.transform = 'scaleX(' + v / 100 + ')'
+          if (pctEl) pctEl.textContent = v + '%'
+          if (el) el.setAttribute('aria-valuenow', String(v))
+        }
+        // Gentle initial creep (1% -> 8%) while the lightweight entry JS boots
+        var creepTimer = setInterval(function () {
+          if (cur < 8) setPct(cur + 1)
+          else clearInterval(creepTimer)
+        }, 180)
+        window.__SPACE_BOOT__ = {
+          getProgress: function () {
+            return cur
+          },
+          setProgress: function (v) {
+            setPct(v)
+          },
+          finish: function () {
+            clearInterval(creepTimer)
+            setPct(100)
+            if (!el) return
+            setTimeout(function () {
+              el.classList.add('is-fading')
+            }, 60)
+            setTimeout(function () {
+              if (el && el.parentNode) el.parentNode.removeChild(el)
+            }, 540)
+          },
+        }
+      })()
+    </script>
   </body>
 </html>
