@@ -360,9 +360,10 @@ export default function PlanetStandalonePage({
                 <div className="pluto-app-panel__top">
                   <div className="nengwan-brand">
                     <img
-                      src="/projects/nengwan/icon.png"
+                      src={`${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '')}projects/nengwan/icon.png`}
                       alt={copy.builds.appTitle}
                       className="nengwan-brand__icon"
+                      decoding="sync"
                     />
                     <div>
                       <span className="nengwan-brand__eyebrow">{copy.builds.appBadge}</span>

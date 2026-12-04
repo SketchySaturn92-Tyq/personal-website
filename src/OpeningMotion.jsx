@@ -9,12 +9,13 @@ import {
 } from './RealisticCosmos'
 import './OpeningMotion.css'
 
-// 13.2s Pure Visual Opening Sequence (Zero meta-explanatory HUD text!):
-// 1. 5 woodland animals wander casually in scattered positions (NOT lined up in a queue!)
+// 15.2s Pure Visual Opening Sequence (Zero meta-explanatory HUD text!):
+// 0. Golden SketchySaturn92 emblem glows awake on the starport floor while 2K WebP planet textures preload in background
+// 1. 5 woodland animals emerge gently with staggered entrance and wander casually in scattered positions
 // 2. SS-92's silhouette shadow sweeps over the floor & hovers overhead
 // 3. Wide UFO starlight beam shines down and lifts multiple animals up TOGETHER simultaneously!
 // 4. SS-92 glides SLOWLY and gracefully outward from Earth across the Full Solar System Planar Map!
-const TOTAL_DURATION_MS = 13200
+const TOTAL_DURATION_MS = 15200
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
 const phase = (p, start, end) => clamp((p - start) / (end - start))
@@ -685,7 +686,7 @@ export default function OpeningMotion({
 
     // Build the full 10-planet Orrery immediately behind the black preloader
     // so zero meshes or shaders ever build mid-animation!
-    let fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
+    const fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
     solarSystemStage.add(fullOrrery.group)
     preloadPrimaryPlanetTextures()
     const ensureFullOrrery = () => fullOrrery
@@ -856,7 +857,7 @@ export default function OpeningMotion({
         stage.classList.add('is-passthrough')
       }
 
-      // Solar System Planar Map now gets a generous, unhurried 5.3-second window (p = 0.60..1.00)!
+      // Solar System Planar Map reveals at p = 0.60..1.00 (all WebP planet textures already in VRAM!)
       const chartReveal = easeOutCubic(phase(p, 0.6, 0.69))
       solarSystemStage.visible = chartReveal > 0.01
       if (p >= 0.52 || solarSystemStage.visible) {
@@ -991,7 +992,7 @@ export default function OpeningMotion({
       inlayMat.emissiveIntensity = (0.28 + 0.14 * Math.sin(phase(p, 0.02, 0.14) * Math.PI)) * inlayIntro + beamPower * 0.55
 
       // -----------------------------------------------------------------------
-      // ANIMALS WALK IN AFTER SketchySaturn92 REVEAL, THEN FLOAT UP TOGETHER!
+      // ANIMALS WALK IN FROM SCREEN EDGES AFTER SketchySaturn92 REVEAL!
       // -----------------------------------------------------------------------
       animals.forEach((a, idx) => {
         const { spec } = a

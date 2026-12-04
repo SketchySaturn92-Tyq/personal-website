@@ -140,14 +140,10 @@ export default function App() {
 
     // 3. Non-NewWorld planet images (Jupiter certificates + Saturn Nengwan covers)
     const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
-    const withBase = (p) => (p ? `${baseUrl}${String(p).replace(/^\//, '')}` : '')
     const mediaUrls = [
-      withBase('/projects/nengwan/icon.png'),
-      ...nengwanGamesAssets.map((g) => withBase(g.image)),
-      ...Object.values(certificateAssetsById).flatMap((c) => [
-        withBase(c.thumb),
-        withBase(c.image),
-      ]),
+      `${baseUrl}projects/nengwan/icon.png`,
+      ...nengwanGamesAssets.map((g) => g.image),
+      ...Object.values(certificateAssetsById).flatMap((c) => [c.thumb, c.image]),
     ].filter(Boolean)
     let mediaDoneCount = 0
     if (mediaUrls.length === 0) {

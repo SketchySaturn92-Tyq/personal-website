@@ -925,6 +925,12 @@ export default function GalacticMainStage({
       }
     }
 
+    const isMacOS =
+      typeof navigator !== 'undefined' &&
+      (/Mac/i.test(navigator.userAgentData?.platform || '') ||
+        /Mac|Macintosh/i.test(navigator.platform || navigator.userAgent || ''))
+    let macTrackpadMode = isMacOS
+
     const onWheel = (e) => {
       if (pausedRef.current || warpingPlanetRef.current) return
       e.preventDefault()
@@ -932,11 +938,38 @@ export default function GalacticMainStage({
         setOrreryMapOpen(false)
       }
       autopilotDestIdRef.current = null
+
+      if (isMacOS) {
+        const hasWheelDelta = typeof e.wheelDeltaY === 'number' && e.wheelDeltaY !== 0
+        const isDiscreteMouseTick =
+          e.deltaMode !== 0 ||
+          (e.deltaX === 0 &&
+            hasWheelDelta &&
+            Math.abs(e.wheelDeltaY) >= 120 &&
+            Math.abs(e.wheelDeltaY) % 120 === 0 &&
+            Math.abs(e.deltaY) >= 50)
+        const isTrackpadSample =
+          e.deltaMode === 0 &&
+          (Math.abs(e.deltaX) > 0 ||
+            !Number.isInteger(e.deltaY) ||
+            (Math.abs(e.deltaY) > 0 && Math.abs(e.deltaY) < 50) ||
+            (hasWheelDelta && Math.abs(e.wheelDeltaY) % 120 !== 0))
+
+        if (isTrackpadSample) {
+          macTrackpadMode = true
+        } else if (isDiscreteMouseTick) {
+          macTrackpadMode = false
+        }
+      }
+
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX
       const gear = speedGearRef.current
+      // Windows / discrete mouse wheel: keep original (-delta) direction strictly untouched.
+      // macOS trackpad (Natural Scrolling): invert to (+delta) so pushing two fingers forward flies forward.
+      const directionSign = isMacOS && macTrackpadMode ? 1 : -1
       targetProgressRef.current = Math.max(
         0,
-        Math.min(1, targetProgressRef.current - delta * 0.00026 * gear),
+        Math.min(1, targetProgressRef.current + directionSign * delta * 0.00026 * gear),
       )
     }
 
