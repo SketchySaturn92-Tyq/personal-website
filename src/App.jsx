@@ -92,21 +92,26 @@ export default function App() {
   }, [currentLanguage.htmlLang, language])
 
   // =========================================================================
-  // STRICT TWO-PHASE LOADING PIPELINE (Zero Mobile Hitch Guarantee):
-  // Phase 1 (behind #000000 progress bar — waits until 100% complete!):
-  //   1) Fonts + ALL 15 planetary 2K textures downloaded & off-thread decoded
-  //   2) All non-"My Vision" planet chunks (PlanetPages + BlackHoleShaderStage)
-  //      & planet media (certificate thumbs/full-res + Nengwan covers) decoded
+  // STRICT TWO-PHASE LOADING PIPELINE (Instant HTML Entry + Zero Mobile Hitch):
+  // - Step 0 (index.html + main.jsx, <5 KB): User enters page immediately;
+  //   #boot-loader (0% -> 30%) loads engine & non-"My Vision" route chunks.
+  // - Phase 1 (30% -> 100% behind #boot-loader):
+  //   1) ALL 15 planetary 2K WebP textures downloaded & off-thread decoded
+  //   2) Saturn Nengwan covers + Jupiter timeline thumbnails decoded
   //   3) OpeningMotion mounted & GPU shaders/textures prewarmed in VRAM
   //   4) GalacticMainStage mounted & GPU shaders/textures prewarmed in VRAM
-  // Phase 2 (triggered ONLY once animation playback begins):
-  //   - Loads "我的愿景" (NewWorldFinale chunk + ending-handwriting.m4v video)
+  // - Phase 2 (triggered ONLY once animation playback begins):
+  //   - Loads "我的愿景" (NewWorldFinale chunk + ending-handwriting.m4v video),
+  //     full-res certificate modal scans, and optional non-blocking Latin fonts.
   // =========================================================================
   useEffect(() => {
-    if (!loadingActive) return undefined
+    const boot = typeof window !== 'undefined' ? window.__SPACE_BOOT__ : null
+    if (!loadingActive) {
+      boot?.finish?.()
+      return undefined
+    }
 
     let cancelled = false
-    let fontsDone = false
     let textureRatio = 0
     let chunksLoaded = 0
     const totalChunks = 2
@@ -116,45 +121,40 @@ export default function App() {
     let finished = false
     const startMs = performance.now()
 
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        fontsDone = true
-      }).catch(() => {
-        fontsDone = true
-      })
-    } else {
-      fontsDone = true
-    }
-
-    // 1. All 15 planetary textures
+    // 1. All 15 planetary 2K WebP textures (5-stream controlled concurrency)
     preloadPlanetTextures((ratio) => {
       textureRatio = ratio
     })
 
-    // 2. Non-NewWorld route chunks (PlanetPages + BlackHoleShaderStage ONLY)
+    // 2. Non-NewWorld route chunks (already warmed by main.jsx, resolves near-instantly)
     const bumpChunk = () => {
       chunksLoaded += 1
     }
     import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
     import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
 
-    // 3. Non-NewWorld planet images (Jupiter certificates + Saturn Nengwan covers)
+    // 3. Visible non-NewWorld planet images (Saturn Nengwan + Jupiter timeline thumbs)
     const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
     const mediaUrls = [
       `${baseUrl}projects/nengwan/icon.png`,
       ...nengwanGamesAssets.map((g) => g.image),
-      ...Object.values(certificateAssetsById).flatMap((c) => [c.thumb, c.image]),
+      ...Object.values(certificateAssetsById).map((c) => c.thumb),
     ].filter(Boolean)
     let mediaDoneCount = 0
     if (mediaUrls.length === 0) {
       mediaRatio = 1
     } else {
       mediaUrls.forEach((src) => {
+        let imgSettled = false
         const img = new Image()
         const onSettled = () => {
+          if (imgSettled) return
+          imgSettled = true
+          window.clearTimeout(imgGuard)
           mediaDoneCount += 1
           mediaRatio = mediaDoneCount / mediaUrls.length
         }
+        const imgGuard = window.setTimeout(onSettled, 10000)
         img.onload = () => {
           if (typeof img.decode === 'function') {
             img.decode().catch(() => {}).finally(onSettled)
@@ -172,9 +172,10 @@ export default function App() {
       finished = true
       setLoadProgress(100)
       setIntroPlaying(true)
+      boot?.finish?.()
       window.setTimeout(() => {
         if (!cancelled) setLoadingFading(true)
-      }, 80)
+      }, 60)
       window.setTimeout(() => {
         if (!cancelled) setLoadingActive(false)
       }, 540)
@@ -185,8 +186,9 @@ export default function App() {
       if (cancelled || finished) return
       const elapsed = performance.now() - startMs
 
-      // Mount OpeningMotion as soon as fonts + all 15 planet textures are ready
-      if (!introMountTriggered && fontsDone && textureRatio >= 1) {
+      // Mount OpeningMotion as soon as all 15 planet textures finish decoding
+      // (zero dependency on external Google Fonts so China networks never stall!)
+      if (!introMountTriggered && textureRatio >= 1) {
         introMountTriggered = true
         setIntroMounted(true)
       }
@@ -198,33 +200,31 @@ export default function App() {
         setStageMounted(true)
       }
 
-      const fontScore = fontsDone ? 1 : 0.4
       const chunkScore = chunksLoaded / totalChunks
       const openingScore = openingPrewarmedRef.current ? 1 : introMountTriggered ? 0.45 : 0
       const stageScore = stagePrewarmedRef.current ? 1 : stageMountTriggered ? 0.45 : 0
 
-      const realWeighted =
-        fontScore * 0.04 +
-        textureRatio * 0.50 +
-        chunkScore * 0.08 +
-        mediaRatio * 0.12 +
-        openingScore * 0.13 +
-        stageScore * 0.13
+      // Maps smoothly onto 30% -> 99% (continuing right from main.jsx's 4% -> 30%)
+      const phase1Sub =
+        chunkScore * 0.06 +
+        textureRatio * 0.56 +
+        mediaRatio * 0.10 +
+        openingScore * 0.14 +
+        stageScore * 0.14
 
-      const target = Math.min(99, Math.round(realWeighted * 100))
+      const target = Math.min(99, Math.round(30 + phase1Sub * 69))
+      boot?.setProgress?.(target)
       setLoadProgress((prev) => (target > prev ? target : prev))
 
       const phase1Complete =
-        fontsDone &&
         textureRatio >= 1 &&
         chunksLoaded >= totalChunks &&
         mediaRatio >= 1 &&
         openingPrewarmedRef.current &&
         stagePrewarmedRef.current &&
-        elapsed >= 900
+        elapsed >= 450
 
-      // 30s emergency safety valve only in case of dead offline socket
-      if (phase1Complete || elapsed >= 30000) {
+      if (phase1Complete || elapsed >= 22000) {
         if (!introMountTriggered) setIntroMounted(true)
         if (!stageMountTriggered) setStageMounted(true)
         finishPhase1()
@@ -240,8 +240,9 @@ export default function App() {
     }
   }, [loadingActive])
 
-  // Phase 2: Load "我的愿景" (NewWorldFinale + ending handwriting video) ONLY
-  // after Phase 1 finishes and the opening animation begins playing!
+  // Phase 2: Load "我的愿景" (NewWorldFinale + ending handwriting video) + full-res
+  // certificate modal scans + optional Latin display fonts ONLY after Phase 1
+  // finishes and the opening animation begins playing!
   useEffect(() => {
     if (loadingActive && !introPlaying) return undefined
     if (phase2StartedRef.current) return undefined
@@ -252,7 +253,29 @@ export default function App() {
       fetch(`${baseUrl}assets/ending-handwriting.m4v`, { cache: 'force-cache' })
         .then((res) => res.arrayBuffer())
         .catch(() => {})
-    }, 180)
+
+      // Pre-decode full-resolution award modal scans during the 15.2s opening animation
+      Object.values(certificateAssetsById).forEach((c) => {
+        if (!c?.image) return
+        const img = new Image()
+        img.src = c.image
+        img.decode?.().catch(() => {})
+      })
+
+      // Non-blocking optional Latin display typography enhancement (zero China block!)
+      if (typeof document !== 'undefined' && !document.getElementById('optional-latin-fonts')) {
+        const link = document.createElement('link')
+        link.id = 'optional-latin-fonts'
+        link.rel = 'stylesheet'
+        link.media = 'print'
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap'
+        link.onload = () => {
+          link.media = 'all'
+        }
+        document.head.appendChild(link)
+      }
+    }, 220)
     return () => window.clearTimeout(timer)
   }, [loadingActive, introPlaying])
 
@@ -375,7 +398,7 @@ export default function App() {
       glow={0.5}
     >
       <div className="studio-app is-galactic-viewport">
-        {loadingActive && (
+        {loadingActive && typeof window !== 'undefined' && !window.__SPACE_BOOT__ && (
           <div
             className={`space-loader${loadingFading ? ' is-fading' : ''}`}
             role="progressbar"

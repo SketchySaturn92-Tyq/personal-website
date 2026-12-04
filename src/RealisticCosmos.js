@@ -139,19 +139,35 @@ export function preloadPlanetTextures(onProgress) {
     }
   }
 
-  const promises = PRELOAD_TEXTURE_MANIFEST.map(
-    ({ file, srgb }) =>
-      new Promise((resolve) => {
-        const tex = getSharedPlanetTexture(file, { srgb })
-        whenPlanetTextureReady(tex, () => {
-          completed += 1
-          report()
-          resolve(tex)
-        })
-      }),
-  )
+  // Controlled concurrency (5 parallel streams) + per-texture 12s safety valve
+  // so mobile/VPN connections never suffer HTTP stream contention or dead sockets!
+  let cursor = 0
+  const loadOne = ({ file, srgb }) =>
+    new Promise((resolve) => {
+      let settled = false
+      const done = (tex) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(safetyTimer)
+        completed += 1
+        report()
+        resolve(tex)
+      }
+      const tex = getSharedPlanetTexture(file, { srgb })
+      const safetyTimer = window.setTimeout(() => done(tex), 12000)
+      whenPlanetTextureReady(tex, () => done(tex))
+    })
 
-  return Promise.all(promises)
+  const workerCount = Math.min(5, total)
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < total) {
+      const idx = cursor
+      cursor += 1
+      await loadOne(PRELOAD_TEXTURE_MANIFEST[idx])
+    }
+  })
+
+  return Promise.all(workers)
 }
 
 const PLANET_SPECS = {

@@ -1152,8 +1152,11 @@ export default function OpeningMotion({
     solarSystemStage.visible = true
     fullOrrery.update(0, 1)
 
+    let prewarmDone = false
     const finishPrewarm = () => {
-      if (disposed) return
+      if (disposed || prewarmDone) return
+      prewarmDone = true
+      window.clearTimeout(prewarmGuard)
       try {
         renderer.render(scene, camera)
       } catch {
@@ -1180,6 +1183,17 @@ export default function OpeningMotion({
         startPlayback()
       }
     }
+
+    const prewarmGuard = window.setTimeout(() => {
+      if (!disposed && !prewarmDone) {
+        try {
+          renderer.compile(scene, camera)
+        } catch {
+          // ignore
+        }
+        finishPrewarm()
+      }
+    }, 1200)
 
     if (typeof renderer.compileAsync === 'function') {
       renderer.compileAsync(scene, camera).then(finishPrewarm).catch(finishPrewarm)

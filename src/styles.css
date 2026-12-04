@@ -22,9 +22,9 @@
   --max: 1420px;
 
   --font-serif-latin: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
-  --font-serif: 'Instrument Serif', 'Cormorant Garamond', 'Noto Serif SC', 'Noto Serif TC', Georgia, serif;
-  --font-display: 'Instrument Serif', 'Noto Serif SC', 'Noto Serif TC', 'Plus Jakarta Sans', serif;
-  --font-sans: 'Plus Jakarta Sans', 'Geist Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'Instrument Serif', 'Cormorant Garamond', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', Georgia, serif;
+  --font-display: 'Instrument Serif', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'PingFang SC', serif;
+  --font-sans: 'Geist Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   font-family: var(--font-sans);

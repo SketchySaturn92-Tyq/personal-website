@@ -1441,8 +1441,11 @@ export default function GalacticMainStage({
     renderStep(performance.now())
 
     let disposed = false
+    let stagePrewarmDone = false
     const finishStagePrewarm = () => {
-      if (disposed) return
+      if (disposed || stagePrewarmDone) return
+      stagePrewarmDone = true
+      window.clearTimeout(stagePrewarmGuard)
       try {
         orreryStageGroup.visible = true
         warpLines.visible = true
@@ -1458,6 +1461,17 @@ export default function GalacticMainStage({
       renderStep(performance.now())
       callbacksRef.current.onStagePrewarmed?.()
     }
+
+    const stagePrewarmGuard = window.setTimeout(() => {
+      if (!disposed && !stagePrewarmDone) {
+        try {
+          renderer.compile(scene, camera)
+        } catch {
+          // ignore
+        }
+        finishStagePrewarm()
+      }
+    }, 1200)
 
     if (typeof renderer.compileAsync === 'function') {
       renderer
