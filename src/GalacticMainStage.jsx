@@ -6,6 +6,7 @@ import {
   buildFullSolarSystemOrrery,
   buildRealisticPlanetGroup,
   createRealisticStarfield,
+  initAllPlanetTexturesOnRenderer,
   onPlanetTextureLoaded,
 } from './RealisticCosmos'
 import './GalacticMainStage.css'
@@ -485,10 +486,6 @@ export default function GalacticMainStage({
     earthMoonPivot.add(moonMaps.group)
     homeEarth.group.add(earthMoonPivot)
 
-    const heliocentricOrbitsGroup = new THREE.Group()
-    heliocentricOrbitsGroup.position.set(SUN_WORLD_POS.x, -1.75, SUN_WORLD_POS.z)
-    scene.add(heliocentricOrbitsGroup)
-
     const highwayWaypoints = [
       new THREE.Vector3(0, 0, 8),
       new THREE.Vector3(2.8, 0.55, -68),
@@ -499,34 +496,12 @@ export default function GalacticMainStage({
     ]
     const flightCurve = new THREE.CatmullRomCurve3(highwayWaypoints)
 
-    const orbitPassTs = [0.0, 0.16, 0.36, 0.52, 0.632, 0.76, 0.87]
-    orbitPassTs.forEach((ot, idx) => {
-      const samplePt = ot === 0 ? earthCenterPos : flightCurve.getPointAt(ot)
-      const helioR = Math.hypot(samplePt.x - SUN_WORLD_POS.x, samplePt.z - SUN_WORLD_POS.z)
-      const rGeo = reg(new THREE.RingGeometry(helioR - 0.09, helioR + 0.09, 220))
-      rGeo.rotateX(-Math.PI * 0.5)
-      const rMat = reg(
-        new THREE.MeshBasicMaterial({
-          color: idx === 0 ? '#60a5fa' : idx <= 3 ? '#e5c99b' : '#7aa8f8',
-          transparent: true,
-          opacity: idx === 0 ? 0.24 : 0.14,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      )
-      heliocentricOrbitsGroup.add(new THREE.Mesh(rGeo, rMat))
-    })
-
-    // Removed blurry grey asteroid-belt puff particles per user request!
-
     const ORRERY_STAGE_POS = new THREE.Vector3(0, 96, -160)
     const orreryStageGroup = new THREE.Group()
     orreryStageGroup.position.copy(ORRERY_STAGE_POS)
     orreryStageGroup.visible = false
     scene.add(orreryStageGroup)
 
-    // Lazy-build the 10-planet Planar Orrery ONLY when toggled open, cutting initial scene load in half!
     const destMapById = Object.fromEntries(GALACTIC_DESTINATIONS.map((d) => [d.id, d]))
     let fullSolarOrrery = null
     const ensureSolarOrrery = () => {
@@ -535,9 +510,10 @@ export default function GalacticMainStage({
           reg,
           renderer.capabilities.getMaxAnisotropy(),
           destMapById,
+          scene,
+          ORRERY_STAGE_POS,
         )
         orreryStageGroup.add(fullSolarOrrery.group)
-        renderer.compile(orreryStageGroup, camera)
       }
       return fullSolarOrrery
     }
@@ -1074,6 +1050,8 @@ export default function GalacticMainStage({
       orreryStageGroup.visible = mapBlend > 0.04
       if (orreryStageGroup.visible && (orreryMapRef.current || mapBlend > 0.12)) {
         ensureSolarOrrery().update(timeSec, mapBlend)
+      } else if (fullSolarOrrery && fullSolarOrrery.solarLight.intensity !== 0) {
+        fullSolarOrrery.solarLight.intensity = 0
       }
 
       if (cooldownDestIdRef.current && cooldownDestIdRef.current !== 'blackhole') {
@@ -1425,8 +1403,9 @@ export default function GalacticMainStage({
       }
     })
 
-    // 着色器编译与全星体 2K 贴图显存上传全部放在纯黑预载阶段完成（临时关闭视锥剔除 + 打开平面星图），
+    // 着色器编译与全星体 2K 贴图显存上传全部放在纯黑预载阶段完成（显式 initTexture + 双视角光栅预热），
     // 确保无论手机端还是桌面端，进入太空与漫游全程 0 着色器重编译、0 贴图上传卡顿！
+    initAllPlanetTexturesOnRenderer(renderer)
     const orrery = ensureSolarOrrery()
     orrery.update(0, 1)
     const savedCulled = []
@@ -1438,7 +1417,7 @@ export default function GalacticMainStage({
     })
     orreryStageGroup.visible = true
     warpLines.visible = true
-    renderStep(performance.now())
+    warpMat.opacity = 0.05
 
     let disposed = false
     let stagePrewarmDone = false
@@ -1447,8 +1426,13 @@ export default function GalacticMainStage({
       stagePrewarmDone = true
       window.clearTimeout(stagePrewarmGuard)
       try {
+        initAllPlanetTexturesOnRenderer(renderer)
+        // Pass 1: Hardware raster of Planar Orrery + warp lines
         orreryStageGroup.visible = true
         warpLines.visible = true
+        warpMat.opacity = 0.05
+        camera.position.set(ORRERY_STAGE_POS.x, ORRERY_STAGE_POS.y + 56, ORRERY_STAGE_POS.z + 24)
+        camera.lookAt(ORRERY_STAGE_POS.x, ORRERY_STAGE_POS.y, ORRERY_STAGE_POS.z - 1.5)
         renderer.render(scene, camera)
       } catch {
         // ignore prewarm render error
@@ -1456,8 +1440,11 @@ export default function GalacticMainStage({
       savedCulled.forEach(([obj, wasCulled]) => {
         obj.frustumCulled = wasCulled
       })
-      orreryStageGroup.visible = false
+      warpMat.opacity = 0
       warpLines.visible = false
+      orreryStageGroup.visible = false
+      orrery.update(0, 0)
+      // Pass 2: Render crisp initial outer-space departure frame (curT = 0) onto canvas
       renderStep(performance.now())
       callbacksRef.current.onStagePrewarmed?.()
     }
@@ -1471,7 +1458,7 @@ export default function GalacticMainStage({
         }
         finishStagePrewarm()
       }
-    }, 1200)
+    }, 1500)
 
     if (typeof renderer.compileAsync === 'function') {
       renderer

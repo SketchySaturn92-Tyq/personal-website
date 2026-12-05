@@ -170,6 +170,33 @@ export function preloadPlanetTextures(onProgress) {
   return Promise.all(workers)
 }
 
+export function initAllPlanetTexturesOnRenderer(renderer) {
+  if (!renderer || typeof renderer.initTexture !== 'function') return
+  TEXTURE_CACHE.forEach((tex) => {
+    if (tex && isPlanetTextureReady(tex) && tex.image) {
+      try {
+        renderer.initTexture(tex)
+      } catch {
+        // ignore driver-specific initTexture edge cases
+      }
+    }
+  })
+  if (CACHED_URANUS_RING_TEX) {
+    try {
+      renderer.initTexture(CACHED_URANUS_RING_TEX)
+    } catch {
+      // ignore
+    }
+  }
+  if (CACHED_CHART_TEX) {
+    try {
+      renderer.initTexture(CACHED_CHART_TEX)
+    } catch {
+      // ignore
+    }
+  }
+}
+
 const PLANET_SPECS = {
   sun: {
     albedo: 'sun.webp',
@@ -911,7 +938,13 @@ function createBeltParticles(reg, count, rMin, rMax, colorHex, ySpread = 0.35, s
   return { points: new THREE.Points(geo, mat), material: mat }
 }
 
-export function buildFullSolarSystemOrrery(reg, maxAnisotropy = 4, destinationsById = {}) {
+export function buildFullSolarSystemOrrery(
+  reg,
+  maxAnisotropy = 4,
+  destinationsById = {},
+  lightParent = null,
+  stageOffset = null,
+) {
   const root = new THREE.Group()
 
   const chartTex = createSolarSystemChartTexture(maxAnisotropy)
@@ -932,9 +965,20 @@ export function buildFullSolarSystemOrrery(reg, maxAnisotropy = 4, destinationsB
   sunGroup.group.position.set(0, 0.2, 0)
   root.add(sunGroup.group)
 
-  const solarLight = new THREE.PointLight('#fff0d2', 3.4, 90, 0.4)
-  solarLight.position.set(0, 1.2, 0)
-  root.add(solarLight)
+  const solarLight = new THREE.PointLight('#fff0d2', lightParent ? 0 : 3.4, 90, 0.4)
+  if (lightParent) {
+    // Keep PointLight permanently visible on scene so toggling the Orrery group's
+    // visibility NEVER mutates NUM_POINT_LIGHTS or recompiles shaders mid-flight!
+    solarLight.position.set(
+      stageOffset ? stageOffset.x : 0,
+      (stageOffset ? stageOffset.y : 0) + 1.2,
+      stageOffset ? stageOffset.z : 0,
+    )
+    lightParent.add(solarLight)
+  } else {
+    solarLight.position.set(0, 1.2, 0)
+    root.add(solarLight)
+  }
 
   const asteroidBelt = createBeltParticles(reg, 900, 10.6, 12.6, '#d6c2a5', 0.28, 0.12)
   root.add(asteroidBelt.points)
@@ -981,6 +1025,7 @@ export function buildFullSolarSystemOrrery(reg, maxAnisotropy = 4, destinationsB
 
   return {
     group: root,
+    solarLight,
     discMat,
     sunGroup,
     asteroidBelt,
@@ -988,6 +1033,7 @@ export function buildFullSolarSystemOrrery(reg, maxAnisotropy = 4, destinationsB
     planetNodes,
     clickableMeshes,
     update(timeSec, opacity = 1) {
+      solarLight.intensity = opacity * 3.4
       discMat.opacity = opacity * 0.95
       asteroidBelt.material.opacity = opacity * 0.72
       kuiperBelt.material.opacity = opacity * 0.68

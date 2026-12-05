@@ -10,7 +10,8 @@ import * as THREE from 'three'
  *   - Replaces mechanical boarding ladders with a glowing ventral UFO-style starlight
  *     tractor-beam aperture under the belly so animals float gracefully aboard!
  */
-export function createHeroSpacecraft(trackedDisposables) {
+export function createHeroSpacecraft(trackedDisposables, options = {}) {
+  const { lightParent = null } = options
   const root = new THREE.Group()
 
   const reg = (item) => {
@@ -338,9 +339,16 @@ export function createHeroSpacecraft(trackedDisposables) {
     plumes.push(plumeHolder)
   })
 
-  const engineLight = new THREE.PointLight('#74b8ff', 3.5, 12)
-  engineLight.position.set(0, 0, 2.5)
-  root.add(engineLight)
+  const engineLight = new THREE.PointLight('#74b8ff', lightParent ? 0 : 3.5, 12)
+  const engineLocalOffset = new THREE.Vector3(0, 0, 2.5)
+  if (lightParent) {
+    // Attach directly to scene so toggling starship.group.visible NEVER mutates
+    // NUM_POINT_LIGHTS or triggers mid-flight WebGL shader recompilation!
+    lightParent.add(engineLight)
+  } else {
+    engineLight.position.copy(engineLocalOffset)
+    root.add(engineLight)
+  }
 
   return {
     group: root,
@@ -362,7 +370,17 @@ export function createHeroSpacecraft(trackedDisposables) {
         const s = Math.max(0.01, (0.35 + p * 0.85) * (idx === 0 ? flicker : 2 - flicker))
         pl.scale.set(1, 1, s)
       })
-      engineLight.intensity = p * 5.2
+      if (lightParent) {
+        if (root.visible && p > 0.001) {
+          root.updateMatrixWorld()
+          engineLight.position.copy(engineLocalOffset).applyMatrix4(root.matrixWorld)
+          engineLight.intensity = p * 5.2
+        } else {
+          engineLight.intensity = 0
+        }
+      } else {
+        engineLight.intensity = p * 5.2
+      }
       warpRingGroup.rotation.z = timeSec * (0.9 + p * 1.1)
     },
   }

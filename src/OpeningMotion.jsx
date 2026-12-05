@@ -5,6 +5,7 @@ import { createHeroSpacecraft } from './HeroSpacecraft'
 import {
   buildFullSolarSystemOrrery,
   createRealisticStarfield,
+  initAllPlanetTexturesOnRenderer,
   preloadPrimaryPlanetTextures,
 } from './RealisticCosmos'
 import './OpeningMotion.css'
@@ -659,17 +660,20 @@ export default function OpeningMotion({
     const motePoints = new THREE.Points(moteGeo, moteMat)
     tractorBeamGroup.add(motePoints)
 
+    // Keep beamPointLight permanently visible directly on scene (intensity = 0 when idle)
+    // so toggling tractorBeamGroup.visible NEVER changes NUM_POINT_LIGHTS or recompiles shaders!
     const beamPointLight = new THREE.PointLight('#9eeeff', 0, 10.0)
-    beamPointLight.position.set(0, 1.5, 0)
-    tractorBeamGroup.add(beamPointLight)
+    beamPointLight.position.set(BEAM_GROUND_X, 1.5, BEAM_GROUND_Z)
+    scene.add(beamPointLight)
 
     // -------------------------------------------------------------------------
     // FULL SOLAR SYSTEM PLANAR ORRERY
     // -------------------------------------------------------------------------
     const CHART_BASE_Y = 32.0
     const CHART_BASE_Z = -18.0
+    const chartStageOrigin = new THREE.Vector3(0, CHART_BASE_Y, CHART_BASE_Z)
     const solarSystemStage = new THREE.Group()
-    solarSystemStage.position.set(0, CHART_BASE_Y, CHART_BASE_Z)
+    solarSystemStage.position.copy(chartStageOrigin)
     solarSystemStage.visible = false
     scene.add(solarSystemStage)
 
@@ -685,13 +689,13 @@ export default function OpeningMotion({
     solarSystemStage.add(starfield.points)
 
     // Build the full 10-planet Orrery immediately behind the black preloader
-    // so zero meshes or shaders ever build mid-animation!
-    const fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso)
+    // with solarLight attached directly to scene -> ZERO mid-animation shader recompiles!
+    const fullOrrery = buildFullSolarSystemOrrery(reg, maxAniso, {}, scene, chartStageOrigin)
     solarSystemStage.add(fullOrrery.group)
     preloadPrimaryPlanetTextures()
     const ensureFullOrrery = () => fullOrrery
 
-    const starship = createHeroSpacecraft(trackedDisposables)
+    const starship = createHeroSpacecraft(trackedDisposables, { lightParent: scene })
     starship.group.scale.setScalar(SHIP_SCALE)
     starship.group.visible = false
     scene.add(starship.group)
@@ -847,7 +851,7 @@ export default function OpeningMotion({
       const p = clamp(elapsed / TOTAL_DURATION_MS, 0, 1)
       const timeSec = elapsed * 0.001
 
-      if (!portalNotifiedRef.current && p >= 0.91) {
+      if (!portalNotifiedRef.current && p >= 0.985) {
         portalNotifiedRef.current = true
         callbacksRef.current.onPortalOpen?.()
       }
@@ -970,6 +974,8 @@ export default function OpeningMotion({
         }
         posAttr.needsUpdate = true
         moteMat.opacity = beamPower * 0.82
+      } else {
+        beamPointLight.intensity = 0
       }
 
       const throttle =
@@ -987,6 +993,9 @@ export default function OpeningMotion({
       const inlayIntro = easeOutCubic(phase(p, 0.015, 0.105))
       const galleryFade = 1 - easeInOutCubic(phase(p, 0.61, 0.68))
       starportGroup.visible = galleryFade > 0.01
+      // Skip 1024x1024 shadow-map depth passes once in outer space (keeping shadowMap.enabled
+      // constant so WebGL shaders NEVER recompile!)
+      renderer.shadowMap.autoUpdate = starportGroup.visible
       floorMat.opacity = floorIntro * galleryFade
       inlayMat.opacity = inlayIntro * galleryFade
       inlayMat.emissiveIntensity = (0.28 + 0.14 * Math.sin(phase(p, 0.02, 0.14) * Math.PI)) * inlayIntro + beamPower * 0.55
@@ -1134,8 +1143,26 @@ export default function OpeningMotion({
     }
     wakePlayRef.current = startPlayback
 
-    // Pre-compile & upload EVERY group (atelier, animals, starship, tractor beam,
-    // and full 10-planet Solar System Orrery) into GPU VRAM behind the black screen!
+    // Pre-compile & upload EVERY texture, shadow depth shader, and mesh group
+    // (atelier, animals, descending starship, tractor beam, and full 10-planet Orrery)
+    // into GPU VRAM across BOTH camera angles behind the #000000 boot loader!
+    initAllPlanetTexturesOnRenderer(renderer)
+    ;[
+      floorColorTex,
+      inscriptionTextures.colorTex,
+      inscriptionTextures.emissiveTex,
+      beamTex,
+      spotPoolTex,
+    ].forEach((tex) => {
+      if (tex && typeof renderer.initTexture === 'function') {
+        try {
+          renderer.initTexture(tex)
+        } catch {
+          // ignore
+        }
+      }
+    })
+
     const savedCulled = []
     scene.traverse((obj) => {
       if (obj.isMesh || obj.isPoints || obj.isLine) {
@@ -1144,12 +1171,21 @@ export default function OpeningMotion({
       }
     })
     starportGroup.visible = true
-    animals.forEach((a) => {
+    animals.forEach((a, i) => {
       a.group.visible = true
+      a.group.position.set((i - 2) * 0.7, 0, 0.4)
     })
     starship.group.visible = true
+    starship.group.position.set(SHIP_HOVER_X, SHIP_HOVER_Y, SHIP_HOVER_Z)
+    starship.setThrottle(0.5, 0)
     tractorBeamGroup.visible = true
+    outerConeMat.opacity = 0.05
+    innerConeMat.opacity = 0.05
+    spotPoolMat.opacity = 0.05
+    moteMat.opacity = 0.05
+    beamPointLight.intensity = 1.2
     solarSystemStage.visible = true
+    starfield.material.uniforms.uOpacity.value = 0.5
     fullOrrery.update(0, 1)
 
     let prewarmDone = false
@@ -1158,6 +1194,17 @@ export default function OpeningMotion({
       prewarmDone = true
       window.clearTimeout(prewarmGuard)
       try {
+        initAllPlanetTexturesOnRenderer(renderer)
+        // Pass 1: Hardware raster + shadow-map depth pass for starport, animals, descending ship & tractor beam
+        renderer.shadowMap.autoUpdate = true
+        renderer.shadowMap.needsUpdate = true
+        camera.position.set(0, 6.8, 11.0)
+        camera.lookAt(0, 1.2, 0.2)
+        renderer.render(scene, camera)
+
+        // Pass 2: Hardware raster for full outer-space Solar System Orrery & starfield
+        camera.position.set(0, CHART_BASE_Y + 52.0, CHART_BASE_Z + 24.0)
+        camera.lookAt(0, CHART_BASE_Y, CHART_BASE_Z - 1.5)
         renderer.render(scene, camera)
       } catch {
         // ignore prewarm render error
@@ -1165,10 +1212,19 @@ export default function OpeningMotion({
       savedCulled.forEach(([obj, wasCulled]) => {
         obj.frustumCulled = wasCulled
       })
+      outerConeMat.opacity = 0
+      innerConeMat.opacity = 0
+      spotPoolMat.opacity = 0
+      moteMat.opacity = 0
+      beamPointLight.intensity = 0
+      starfield.material.uniforms.uOpacity.value = 0
+      fullOrrery.update(0, 0)
+      starship.setThrottle(0, 0)
       solarSystemStage.visible = false
       tractorBeamGroup.visible = false
       starship.group.visible = false
       animals.forEach((a) => {
+        a.group.position.set(a.spec.startX, 0, a.spec.startZ)
         a.group.visible = false
       })
       // Render clean initial frame (p = 0)
@@ -1193,7 +1249,7 @@ export default function OpeningMotion({
         }
         finishPrewarm()
       }
-    }, 1200)
+    }, 1500)
 
     if (typeof renderer.compileAsync === 'function') {
       renderer.compileAsync(scene, camera).then(finishPrewarm).catch(finishPrewarm)
@@ -1210,15 +1266,19 @@ export default function OpeningMotion({
       disposed = true
       wakePlayRef.current = null
       window.cancelAnimationFrame(rafId)
+      window.clearTimeout(prewarmGuard)
       window.removeEventListener('resize', handleResize)
-      trackedDisposables.forEach((item) => {
-        if (!item?.userData?.shared) item?.dispose?.()
-      })
-      renderer.forceContextLoss?.()
-      renderer.dispose()
       if (renderer.domElement.parentNode === wrap) {
         wrap.removeChild(renderer.domElement)
       }
+      // Defer GPU buffer & context release slightly off the handoff frame so
+      // GalacticMainStage's first animated frames stay 100% silky-smooth!
+      window.setTimeout(() => {
+        trackedDisposables.forEach((item) => {
+          if (!item?.userData?.shared) item?.dispose?.()
+        })
+        renderer.dispose()
+      }, 220)
     }
   }, [])
 

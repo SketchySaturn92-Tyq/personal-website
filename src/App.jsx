@@ -133,10 +133,13 @@ export default function App() {
     import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
     import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
 
-    // 3. Visible non-NewWorld planet images (Saturn Nengwan + Jupiter timeline thumbs)
+    // 3. All visible non-NewWorld planet UI images (Mars/Saturn/Pluto/Jupiter covers & thumbs)
     const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
     const mediaUrls = [
       `${baseUrl}projects/nengwan/icon.png`,
+      `${baseUrl}projects/pawlog-overview.png`,
+      `${baseUrl}projects/rag-flow-optimized.png`,
+      `${baseUrl}assets/gaming-setup.jpg`,
       ...nengwanGamesAssets.map((g) => g.image),
       ...Object.values(certificateAssetsById).map((c) => c.thumb),
     ].filter(Boolean)
@@ -171,14 +174,19 @@ export default function App() {
       if (finished || cancelled) return
       finished = true
       setLoadProgress(100)
-      setIntroPlaying(true)
-      boot?.finish?.()
-      window.setTimeout(() => {
-        if (!cancelled) setLoadingFading(true)
-      }, 60)
-      window.setTimeout(() => {
-        if (!cancelled) setLoadingActive(false)
-      }, 540)
+      const startReveal = () => {
+        if (cancelled) return
+        setIntroPlaying(true)
+        setLoadingFading(true)
+        window.setTimeout(() => {
+          if (!cancelled) setLoadingActive(false)
+        }, 480)
+      }
+      if (boot?.finish) {
+        boot.finish(startReveal)
+      } else {
+        startReveal()
+      }
     }
 
     let rafId = 0
@@ -186,29 +194,33 @@ export default function App() {
       if (cancelled || finished) return
       const elapsed = performance.now() - startMs
 
-      // Mount OpeningMotion as soon as all 15 planet textures finish decoding
-      // (zero dependency on external Google Fonts so China networks never stall!)
-      if (!introMountTriggered && textureRatio >= 1) {
+      const bootAt98 = !boot || (boot.getProgress?.() ?? 98) >= 98
+
+      // Gate synchronous Three.js/WebGL scene construction until #boot-loader reaches 98%
+      // AND all 15 planet textures finish decoding -> 1%..98% glides with ZERO pauses,
+      // and all heavy GPU prewarming happens cleanly at 98% -> 99%!
+      if (!introMountTriggered && textureRatio >= 1 && bootAt98) {
         introMountTriggered = true
         setIntroMounted(true)
       }
 
-      // Mount GalacticMainStage right after OpeningMotion finishes its GPU prewarm
-      // so the two WebGL shader compilations never contend on mobile GPUs
+      // Advance bar cleanly from 98% -> 99% then mount GalacticMainStage on the next frame
       if (!stageMountTriggered && openingPrewarmedRef.current) {
         stageMountTriggered = true
-        setStageMounted(true)
+        boot?.bumpTo99?.()
+        window.requestAnimationFrame(() => {
+          if (!cancelled) setStageMounted(true)
+        })
       }
 
       const chunkScore = chunksLoaded / totalChunks
       const openingScore = openingPrewarmedRef.current ? 1 : introMountTriggered ? 0.45 : 0
       const stageScore = stagePrewarmedRef.current ? 1 : stageMountTriggered ? 0.45 : 0
 
-      // Maps smoothly onto 30% -> 99% (continuing right from main.jsx's 4% -> 30%)
       const phase1Sub =
         chunkScore * 0.06 +
-        textureRatio * 0.56 +
-        mediaRatio * 0.10 +
+        textureRatio * 0.54 +
+        mediaRatio * 0.12 +
         openingScore * 0.14 +
         stageScore * 0.14
 
@@ -221,10 +233,9 @@ export default function App() {
         chunksLoaded >= totalChunks &&
         mediaRatio >= 1 &&
         openingPrewarmedRef.current &&
-        stagePrewarmedRef.current &&
-        elapsed >= 450
+        stagePrewarmedRef.current
 
-      if (phase1Complete || elapsed >= 22000) {
+      if (phase1Complete || elapsed >= 24000) {
         if (!introMountTriggered) setIntroMounted(true)
         if (!stageMountTriggered) setStageMounted(true)
         finishPhase1()
@@ -240,9 +251,8 @@ export default function App() {
     }
   }, [loadingActive])
 
-  // Phase 2: Load "我的愿景" (NewWorldFinale + ending handwriting video) + full-res
-  // certificate modal scans + optional Latin display fonts ONLY after Phase 1
-  // finishes and the opening animation begins playing!
+  // Phase 2A: Load "我的愿景" (NewWorldFinale + ending handwriting video) quietly in
+  // low-priority HTTP cache AFTER the opening animation begins playing (zero JS ArrayBuffer spike!)
   useEffect(() => {
     if (loadingActive && !introPlaying) return undefined
     if (phase2StartedRef.current) return undefined
@@ -250,34 +260,45 @@ export default function App() {
     const timer = window.setTimeout(() => {
       const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
       import('./NewWorldFinale').catch(() => {})
-      fetch(`${baseUrl}assets/ending-handwriting.m4v`, { cache: 'force-cache' })
-        .then((res) => res.arrayBuffer())
-        .catch(() => {})
-
-      // Pre-decode full-resolution award modal scans during the 15.2s opening animation
-      Object.values(certificateAssetsById).forEach((c) => {
-        if (!c?.image) return
-        const img = new Image()
-        img.src = c.image
-        img.decode?.().catch(() => {})
+      fetch(`${baseUrl}assets/ending-handwriting.m4v`, {
+        cache: 'force-cache',
+        priority: 'low',
       })
-
-      // Non-blocking optional Latin display typography enhancement (zero China block!)
-      if (typeof document !== 'undefined' && !document.getElementById('optional-latin-fonts')) {
-        const link = document.createElement('link')
-        link.id = 'optional-latin-fonts'
-        link.rel = 'stylesheet'
-        link.media = 'print'
-        link.href =
-          'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap'
-        link.onload = () => {
-          link.media = 'all'
-        }
-        document.head.appendChild(link)
-      }
-    }, 220)
+        .then((res) => res.blob())
+        .catch(() => {})
+    }, 900)
     return () => window.clearTimeout(timer)
   }, [loadingActive, introPlaying])
+
+  // Phase 2B: Gently trickle full-res certificate modal scans 1-by-1 ONLY after
+  // entering outer space (stageLive) so zero image decodes ever compete with the opening sequence!
+  useEffect(() => {
+    if (!stageLive) return undefined
+    let stopped = false
+    const scans = Object.values(certificateAssetsById)
+      .map((c) => c?.image)
+      .filter(Boolean)
+    let idx = 0
+    let timer = 0
+    const loadNext = () => {
+      if (stopped || idx >= scans.length) return
+      const img = new Image()
+      img.decoding = 'async'
+      if ('fetchPriority' in img) img.fetchPriority = 'low'
+      const next = () => {
+        if (!stopped) timer = window.setTimeout(loadNext, 550)
+      }
+      img.onload = next
+      img.onerror = next
+      img.src = scans[idx]
+      idx += 1
+    }
+    timer = window.setTimeout(loadNext, 800)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [stageLive])
 
   const toggleSound = () => {
     const player = audioRef.current
