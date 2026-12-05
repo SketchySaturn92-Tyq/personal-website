@@ -53,7 +53,7 @@
         border-radius: 999px;
         background: linear-gradient(90deg, #d6b482 0%, #f4e6cc 100%);
         box-shadow: 0 0 12px rgba(229, 201, 155, 0.45);
-        transition: transform 110ms linear;
+        will-change: transform;
       }
       .boot-loader__meta {
         display: flex;
@@ -70,7 +70,7 @@
         font-variant-numeric: tabular-nums;
       }
     </style>
-    <script type="module" crossorigin src="/personal-website/assets/index-alsuACCx.js"></script>
+    <script type="module" crossorigin src="/personal-website/assets/index-K0Cvp1Gq.js"></script>
   </head>
   <body>
     <div
@@ -110,36 +110,105 @@
                     : '正在预载深空资源'
           }
         } catch (e) {}
-        var cur = 1
-        function setPct(next) {
-          var v = Math.max(cur, Math.min(100, Math.round(next)))
-          cur = v
-          if (fill) fill.style.transform = 'scaleX(' + v / 100 + ')'
-          if (pctEl) pctEl.textContent = v + '%'
-          if (el) el.setAttribute('aria-valuenow', String(v))
+        var visualPct = 1
+        var realPct = 1
+        var readyToFinish = false
+        var finished = false
+        var onRevealedCb = null
+        var lastTs = performance.now()
+        var reached98At = 0
+
+        function paint(val) {
+          var clamped = Math.max(1, Math.min(100, val))
+          var shown = Math.min(100, Math.floor(clamped))
+          if (fill) fill.style.transform = 'scaleX(' + (clamped / 100).toFixed(4) + ')'
+          if (pctEl) pctEl.textContent = shown + '%'
+          if (el) el.setAttribute('aria-valuenow', String(shown))
         }
-        // Gentle initial creep (1% -> 8%) while the lightweight entry JS boots
-        var creepTimer = setInterval(function () {
-          if (cur < 8) setPct(cur + 1)
-          else clearInterval(creepTimer)
-        }, 180)
+
+        function completeAndFade() {
+          if (finished) return
+          finished = true
+          visualPct = 100
+          paint(100)
+          setTimeout(function () {
+            if (typeof onRevealedCb === 'function') {
+              try {
+                onRevealedCb()
+              } catch (e) {}
+            }
+            if (el) el.classList.add('is-fading')
+          }, 70)
+          setTimeout(function () {
+            if (el && el.parentNode) el.parentNode.removeChild(el)
+          }, 550)
+        }
+
+        // Continuous 60fps glide: sweeps briskly in ~1.75s to 98% with ZERO intermediate
+        // stops, then performs heavy GPU shader/VRAM prewarm strictly at 98% -> 99%!
+        function step(now) {
+          if (finished) return
+          var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000))
+          lastTs = now
+
+          if (visualPct < 98) {
+            var baseSpeed =
+              visualPct < 65
+                ? 58
+                : visualPct < 88
+                  ? 48
+                  : 34
+            if (readyToFinish) {
+              baseSpeed = 140
+            }
+            visualPct = Math.min(98, visualPct + baseSpeed * dt)
+            if (visualPct >= 98) {
+              reached98At = now
+            }
+          } else {
+            var dwellMs = now - (reached98At || now)
+            if (!readyToFinish) {
+              if (dwellMs > 750) {
+                visualPct = Math.max(visualPct, Math.min(99.4, visualPct + dt * 1.4))
+              } else {
+                visualPct = Math.max(visualPct, Math.min(98.9, visualPct + dt * 0.9))
+              }
+            } else {
+              if (dwellMs < 180) {
+                visualPct = Math.max(visualPct, 98.5)
+              } else if (dwellMs < 340) {
+                visualPct = Math.max(visualPct, 99.3)
+              } else {
+                completeAndFade()
+                return
+              }
+            }
+          }
+
+          paint(visualPct)
+          requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+
         window.__SPACE_BOOT__ = {
           getProgress: function () {
-            return cur
+            return Math.floor(visualPct)
           },
           setProgress: function (v) {
-            setPct(v)
+            if (typeof v === 'number' && v > realPct) {
+              realPct = Math.min(99, v)
+            }
           },
-          finish: function () {
-            clearInterval(creepTimer)
-            setPct(100)
-            if (!el) return
-            setTimeout(function () {
-              el.classList.add('is-fading')
-            }, 60)
-            setTimeout(function () {
-              if (el && el.parentNode) el.parentNode.removeChild(el)
-            }, 540)
+          bumpTo99: function () {
+            if (visualPct < 99) {
+              visualPct = 99
+              paint(99)
+            }
+          },
+          finish: function (cb) {
+            if (typeof cb === 'function') onRevealedCb = cb
+            if (!reached98At && visualPct >= 98) reached98At = performance.now()
+            readyToFinish = true
           },
         }
       })()
