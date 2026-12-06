@@ -618,11 +618,198 @@
   background: rgba(237, 181, 123, 0.14);
 }
 
+.eh-btn--plunge.is-ctc {
+  color: #a5f3fc;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.eh-btn--plunge.is-ctc .eh-plunge-dot {
+  background: #67e8f9;
+  box-shadow: 0 0 10px rgba(103, 232, 249, 0.95);
+}
+
+.eh-pill-action-btn {
+  appearance: none;
+  outline: none;
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 181, 123, 0.34);
+  background: rgba(9, 11, 16, 0.78);
+  backdrop-filter: blur(12px);
+  color: #f3ece1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.eh-pill-action-btn__fx {
+  font-family: Georgia, "Instrument Serif", serif;
+  font-style: italic;
+  font-size: 14px;
+  color: #edb57b;
+}
+
+.eh-pill-action-btn:hover,
+.eh-pill-action-btn[aria-pressed='true'] {
+  color: #fff6e6;
+  border-color: rgba(125, 211, 252, 0.62);
+  background: rgba(18, 28, 44, 0.86);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.22);
+}
+
+.eh-pill-action-btn[aria-pressed='true'] .eh-pill-action-btn__fx {
+  color: #7dd3fc;
+}
+
+.eh-formula-card {
+  pointer-events: auto;
+  position: fixed;
+  z-index: 12;
+  right: clamp(18px, 3.2vw, 48px);
+  top: clamp(124px, 14.5vh, 142px);
+  width: min(336px, calc(100vw - 36px));
+  max-height: calc(100svh - 298px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(237, 181, 123, 0.28) transparent;
+  padding: 14px 16px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(189, 166, 141, 0.28);
+  background: rgba(9, 11, 18, 0.88);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  color: #efebe5;
+}
+
+.eh-formula-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.eh-formula-card__kicker {
+  display: block;
+  font-family: var(--font-mono, Consolas, monospace);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: #7dd3fc;
+  margin-bottom: 2px;
+}
+
+.eh-formula-card__head h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #f6efe4;
+}
+
+.eh-formula-card__close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(239, 235, 229, 0.65);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.eh-formula-card__close:hover {
+  color: #edb57b;
+}
+
+.eh-lightcone-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: radial-gradient(circle at 30% 50%, rgba(30, 58, 95, 0.28), rgba(5, 7, 13, 0.92));
+}
+
+.eh-formula-list {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.eh-formula-item {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(241, 224, 204, 0.1);
+}
+
+.eh-formula-item__tag {
+  display: block;
+  font-size: 9.5px;
+  color: rgba(239, 235, 229, 0.68);
+  margin-bottom: 2px;
+}
+
+.eh-formula-item code {
+  display: block;
+  font-family: var(--font-mono, Consolas, monospace);
+  font-size: 10px;
+  line-height: 1.38;
+  color: #f5dbb2;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.eh-formula-live-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 8px;
+  margin-bottom: 9px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  font-size: 10px;
+  color: rgba(239, 235, 229, 0.76);
+}
+
+.eh-formula-live-row strong {
+  font-family: var(--font-mono, Consolas, monospace);
+  color: #99f6e4;
+  font-weight: 500;
+}
+
+.eh-setting--compact {
+  margin-bottom: 7px;
+  gap: 5px;
+  font-size: 10.5px;
+}
+
+.eh-scrubber-labels__ctc {
+  color: #7dd3fc;
+}
+
+.eh-scrubber-horizon-tick--ctc {
+  background: rgba(103, 232, 249, 0.9);
+}
+
 .eh-divider {
   width: 1px;
   height: 14px;
   background: rgba(229, 218, 201, 0.22);
   margin: 0 3px;
+}
+
+@media (max-width: 1180px) {
+  .eh-metric--hide-sm {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -632,6 +819,9 @@
   .eh-hud {
     justify-content: flex-end;
     padding-bottom: 74px;
+  }
+  .eh-pill-action-btn span:last-child {
+    display: none;
   }
 }
 

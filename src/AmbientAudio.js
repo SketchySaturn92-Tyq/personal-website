@@ -338,6 +338,51 @@ export class AmbientChordPlayer {
     }
   }
 
+  /**
+   * Ethereal chronal cathedral harmonic shimmer when engaging/exiting Kerr CTC Time Reversal
+   */
+  playTimeReversalShimmer(engaging = true) {
+    try {
+      if (!this.playing || !this.ensureContext()) return
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {})
+      }
+      const now = this.ctx.currentTime
+      const notes = engaging
+        ? [587.33, 523.25, 440.0, 329.63, 659.25]
+        : [329.63, 440.0, 523.25, 659.25]
+
+      notes.forEach((freq, idx) => {
+        const t0 = now + idx * 0.09
+        const osc = this.ctx.createOscillator()
+        const gain = this.ctx.createGain()
+        const filter = this.ctx.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.setValueAtTime(1800, t0)
+
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(freq, t0)
+        if (engaging && idx === notes.length - 1) {
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.122, t0 + 1.6)
+        }
+
+        // Reverse-envelope swell (slow rise -> crisp release) evoking reversed entropy!
+        gain.gain.setValueAtTime(0.0001, t0)
+        gain.gain.exponentialRampToValueAtTime(0.042, t0 + 0.68)
+        gain.gain.exponentialRampToValueAtTime(0.0004, t0 + 1.85)
+
+        osc.connect(filter)
+        filter.connect(gain)
+        gain.connect(this.convolver)
+        gain.connect(this.dryBus)
+        osc.start(t0)
+        osc.stop(t0 + 1.9)
+      })
+    } catch {
+      // Safe fallback
+    }
+  }
+
   stop() {
     this.playing = false
     this.loopStarted = false

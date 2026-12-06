@@ -195,33 +195,37 @@ const MINI_GARGANTUA_FRAG = /* glsl */ `
     vec2 p = (vUv - 0.5) * vec2(2.6, 1.85);
     if (abs(p.x) > 1.28 || abs(p.y) > 0.91) discard;
 
-    // +15.5 deg Gargantua diagonal tilt
+    // +15.5 deg Gargantua diagonal tilt + Bardeen Kerr D-shape prograde shadow shift
     float ca = 0.963, sa = -0.268;
-    vec2 q = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
-    float r = length(q);
+    vec2 qRaw = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
+    vec2 q = qRaw - vec2(0.026, 0.0);
+    float rRaw = max(length(q), 0.0001);
+    float cosPsi = q.x / rRaw;
+    float dShape = 1.0 + 0.14 * cosPsi + 0.03 * (1.0 - cosPsi * cosPsi);
+    float r = rRaw / max(0.72, dShape);
 
     const float R_SHADOW = 0.22;
     float boxFade = smoothstep(1.28, 0.82, abs(p.x)) * smoothstep(0.91, 0.58, abs(p.y));
 
-    // Multi-order photon sub-rings + gravitationally lensed upper/lower Einstein domes
-    float photon1 = exp(-pow((r - R_SHADOW * 1.035) / 0.010, 2.0)) * 1.75;
-    float photon2 = exp(-pow((r - R_SHADOW * 1.085) / 0.024, 2.0)) * 0.72;
+    // Multi-order n=1 & n=2 Kerr photon sub-rings + gravitationally lensed Einstein domes
+    float photon1 = exp(-pow((r - R_SHADOW * 1.032) / 0.009, 2.0)) * 1.88;
+    float photon2 = exp(-pow((r - R_SHADOW * 1.078) / 0.022, 2.0)) * 0.78;
     float lensedArch = exp(-pow((r - R_SHADOW * 1.24) / 0.125, 2.0)) * smoothstep(0.01, 0.16, abs(q.y));
     float archThreads = 0.45 + 0.55 * fbmFilaments(vec2(atan(q.y, q.x) * 5.0 - uTime * 0.65, r * 48.0));
 
-    // Foreshortened foreground relativistic accretion disk tapering smoothly to zero before borders!
-    float diskY = q.y / 0.145;
-    float diskR = length(vec2(q.x, diskY));
-    float inDiskBand = smoothstep(R_SHADOW * 0.86, R_SHADOW * 1.08, diskR) * pow(clamp((1.05 - diskR) / 0.83, 0.0, 1.0), 1.85);
-    float frontCross = clamp(smoothstep(0.04, -0.015, q.y) + smoothstep(R_SHADOW * 1.0, R_SHADOW * 1.035, r), 0.0, 1.0);
+    // Foreshortened foreground relativistic accretion disk with Lense–Thirring spiral shear!
+    float diskY = qRaw.y / 0.145;
+    float diskR = length(vec2(qRaw.x, diskY));
+    float inDiskBand = smoothstep(R_SHADOW * 0.82, R_SHADOW * 1.06, diskR) * pow(clamp((1.05 - diskR) / 0.83, 0.0, 1.0), 1.85);
+    float frontCross = clamp(smoothstep(0.04, -0.015, qRaw.y) + smoothstep(R_SHADOW * 1.0, R_SHADOW * 1.035, r), 0.0, 1.0);
 
-    float ang = atan(diskY, q.x);
-    float shear = ang * 4.0 - uTime * 1.4 - 7.2 / (diskR + 0.12);
+    float ang = atan(diskY, qRaw.x);
+    float shear = ang * 4.0 - uTime * 1.48 - 7.8 / (diskR + 0.11);
     float fil = fbmFilaments(vec2(shear, diskR * 44.0));
     float dustCarve = pow(fbmFilaments(vec2(shear * 1.8 + 4.2, diskR * 64.0)), 2.4) * 0.62;
-    float diskGlow = inDiskBand * (0.32 + 1.28 * fil) * (1.0 - dustCarve) * exp(-pow(q.y / (0.038 + diskR * 0.048), 2.0)) * 2.2;
+    float diskGlow = inDiskBand * (0.32 + 1.32 * fil) * (1.0 - dustCarve) * exp(-pow(qRaw.y / (0.038 + diskR * 0.048), 2.0)) * 2.25;
 
-    float doppler = clamp(1.08 - q.x * 1.15, 0.44, 2.15);
+    float doppler = clamp(1.12 - qRaw.x * 1.28, 0.40, 2.35);
 
     float shadowMask = smoothstep(R_SHADOW * 0.985, R_SHADOW * 1.015, r);
     float lensedTotal = (photon1 + photon2 + lensedArch * archThreads * 1.08) * shadowMask;
@@ -229,8 +233,9 @@ const MINI_GARGANTUA_FRAG = /* glsl */ `
     float totalInt = (lensedTotal + fgTotal) * doppler * boxFade;
 
     vec3 scorchCopper = vec3(0.78, 0.22, 0.02);
-    vec3 moltenGold = vec3(1.0, 0.64, 0.16);
-    vec3 hotWhite = vec3(1.0, 0.97, 0.88);
+    vec3 moltenGold = vec3(1.0, 0.65, 0.18);
+    vec3 blueBeamed = vec3(0.88, 0.96, 1.0);
+    vec3 hotWhite = mix(vec3(1.0, 0.97, 0.88), blueBeamed, clamp(-qRaw.x * 1.2, 0.0, 0.65));
 
     vec3 col = mix(scorchCopper, moltenGold, clamp(totalInt * 0.52, 0.0, 1.0));
     col = mix(col, hotWhite, clamp((totalInt - 0.92) * 0.65, 0.0, 1.0));

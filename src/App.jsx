@@ -80,7 +80,12 @@ export default function App() {
     const player = new AmbientChordPlayer()
     audioRef.current = player
     player.start()
+    const onCtcShimmer = (e) => {
+      player.playTimeReversalShimmer(Boolean(e?.detail?.engaging))
+    }
+    window.addEventListener('ss92-ctc-shimmer', onCtcShimmer)
     return () => {
+      window.removeEventListener('ss92-ctc-shimmer', onCtcShimmer)
       window.clearTimeout(exitTimerRef.current)
       player.dispose()
     }
