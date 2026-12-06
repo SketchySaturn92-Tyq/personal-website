@@ -34,11 +34,12 @@
 
 .newworld-video-source {
   position: fixed;
-  left: -9999px;
-  top: -9999px;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.002;
+  z-index: 0;
   pointer-events: none;
 }
 

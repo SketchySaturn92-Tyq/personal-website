@@ -113,40 +113,49 @@ export default function App() {
 
     let cancelled = false
     let textureRatio = 0
+    let texturesSettled = false
     let chunksLoaded = 0
     const totalChunks = 2
     let mediaRatio = 0
+    let mediaStarted = false
     let introMountTriggered = false
     let stageMountTriggered = false
     let finished = false
-    const startMs = performance.now()
 
-    // 1. All 15 planetary 2K WebP textures (5-stream controlled concurrency)
+    // 1. Attach to singleton 15-planet WebP download & real-decode pipeline
+    //    (ZERO premature 12s fake-timeout: resolves ONLY when planet bitmaps are genuinely decoded!)
     preloadPlanetTextures((ratio) => {
       textureRatio = ratio
+      boot?.setTextureRatio?.(ratio)
+    }).then(() => {
+      texturesSettled = true
+      textureRatio = 1
+      boot?.setTextureRatio?.(1)
     })
 
-    // 2. Non-NewWorld route chunks (already warmed by main.jsx, resolves near-instantly)
+    // 2. Non-NewWorld route chunks (already warmed by main.jsx)
     const bumpChunk = () => {
       chunksLoaded += 1
     }
     import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
     import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
 
-    // 3. All visible non-NewWorld planet UI images (Mars/Saturn/Pluto/Jupiter covers & thumbs)
-    const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
-    const mediaUrls = [
-      `${baseUrl}projects/nengwan/icon.png`,
-      `${baseUrl}projects/pawlog-overview.png`,
-      `${baseUrl}projects/rag-flow-optimized.png`,
-      `${baseUrl}assets/gaming-setup.jpg`,
-      ...nengwanGamesAssets.map((g) => g.image),
-      ...Object.values(certificateAssetsById).map((c) => c.thumb),
-    ].filter(Boolean)
-    let mediaDoneCount = 0
-    if (mediaUrls.length === 0) {
-      mediaRatio = 1
-    } else {
+    // 3. Start lightweight planet UI thumbnails ONLY AFTER all 15 planet 3D textures
+    //    finish downloading so ZERO HTTP bandwidth is stolen from planet surfaces!
+    const startUiThumbWarmup = () => {
+      if (mediaStarted) return
+      mediaStarted = true
+      const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+      const mediaUrls = [
+        `${baseUrl}projects/nengwan/icon.png`,
+        ...nengwanGamesAssets.map((g) => g.image),
+        ...Object.values(certificateAssetsById).map((c) => c.thumb),
+      ].filter(Boolean)
+      let mediaDoneCount = 0
+      if (mediaUrls.length === 0) {
+        mediaRatio = 1
+        return
+      }
       mediaUrls.forEach((src) => {
         let imgSettled = false
         const img = new Image()
@@ -157,7 +166,7 @@ export default function App() {
           mediaDoneCount += 1
           mediaRatio = mediaDoneCount / mediaUrls.length
         }
-        const imgGuard = window.setTimeout(onSettled, 10000)
+        const imgGuard = window.setTimeout(onSettled, 8000)
         img.onload = () => {
           if (typeof img.decode === 'function') {
             img.decode().catch(() => {}).finally(onSettled)
@@ -192,52 +201,53 @@ export default function App() {
     let rafId = 0
     const tick = () => {
       if (cancelled || finished) return
-      const elapsed = performance.now() - startMs
 
-      const bootAt98 = !boot || (boot.getProgress?.() ?? 98) >= 98
+      if (texturesSettled && !mediaStarted) {
+        startUiThumbWarmup()
+      }
 
-      // Gate synchronous Three.js/WebGL scene construction until #boot-loader reaches 98%
-      // AND all 15 planet textures finish decoding -> 1%..98% glides with ZERO pauses,
-      // and all heavy GPU prewarming happens cleanly at 98% -> 99%!
-      if (!introMountTriggered && textureRatio >= 1 && bootAt98) {
+      const bootAtTail = !boot || (boot.getProgress?.() ?? 97) >= 97
+
+      // Mount OpeningMotion ONLY after ALL 15 planet textures are genuinely decoded
+      // AND #boot-loader has glided smoothly into 97%+
+      if (!introMountTriggered && texturesSettled && bootAtTail) {
         introMountTriggered = true
         setIntroMounted(true)
       }
 
-      // Advance bar cleanly from 98% -> 99% then mount GalacticMainStage on the next frame
+      // Report GPU step 1 and mount GalacticMainStage on the next animation frame
       if (!stageMountTriggered && openingPrewarmedRef.current) {
         stageMountTriggered = true
-        boot?.bumpTo99?.()
+        boot?.setGpuStep?.(1)
         window.requestAnimationFrame(() => {
           if (!cancelled) setStageMounted(true)
         })
       }
 
+      if (stagePrewarmedRef.current) {
+        boot?.setGpuStep?.(2)
+      }
+
       const chunkScore = chunksLoaded / totalChunks
       const openingScore = openingPrewarmedRef.current ? 1 : introMountTriggered ? 0.45 : 0
       const stageScore = stagePrewarmedRef.current ? 1 : stageMountTriggered ? 0.45 : 0
-
       const phase1Sub =
         chunkScore * 0.06 +
-        textureRatio * 0.54 +
-        mediaRatio * 0.12 +
-        openingScore * 0.14 +
-        stageScore * 0.14
-
-      const target = Math.min(99, Math.round(30 + phase1Sub * 69))
-      boot?.setProgress?.(target)
-      setLoadProgress((prev) => (target > prev ? target : prev))
+        textureRatio * 0.62 +
+        mediaRatio * 0.06 +
+        openingScore * 0.13 +
+        stageScore * 0.13
+      const fallbackPct = Math.min(99, Math.round(20 + phase1Sub * 79))
+      setLoadProgress((prev) => (fallbackPct > prev ? fallbackPct : prev))
 
       const phase1Complete =
-        textureRatio >= 1 &&
+        texturesSettled &&
         chunksLoaded >= totalChunks &&
         mediaRatio >= 1 &&
         openingPrewarmedRef.current &&
         stagePrewarmedRef.current
 
-      if (phase1Complete || elapsed >= 24000) {
-        if (!introMountTriggered) setIntroMounted(true)
-        if (!stageMountTriggered) setStageMounted(true)
+      if (phase1Complete) {
         finishPhase1()
         return
       }
@@ -251,23 +261,58 @@ export default function App() {
     }
   }, [loadingActive])
 
-  // Phase 2A: Load "我的愿景" (NewWorldFinale + ending handwriting video) quietly in
-  // low-priority HTTP cache AFTER the opening animation begins playing (zero JS ArrayBuffer spike!)
+  // Phase 2A: Once the opening animation starts playing (after 100% of planet 3D
+  // textures are ALREADY in GPU VRAM!), preload "我的愿景" (NewWorldFinale chunk +
+  // in-memory Blob URL for ending-handwriting.m4v) + secondary detail cards sequentially!
   useEffect(() => {
     if (loadingActive && !introPlaying) return undefined
     if (phase2StartedRef.current) return undefined
     phase2StartedRef.current = true
-    const timer = window.setTimeout(() => {
+    let aborted = false
+    const timer = window.setTimeout(async () => {
       const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
       import('./NewWorldFinale').catch(() => {})
-      fetch(`${baseUrl}assets/ending-handwriting.m4v`, {
-        cache: 'force-cache',
-        priority: 'low',
-      })
-        .then((res) => res.blob())
-        .catch(() => {})
-    }, 900)
-    return () => window.clearTimeout(timer)
+      try {
+        if (typeof window !== 'undefined' && !window.__HANDWRITING_VIDEO_BLOB_URL__) {
+          const res = await fetch(`${baseUrl}assets/ending-handwriting.m4v`, {
+            cache: 'force-cache',
+          })
+          if (res.ok) {
+            const rawBlob = await res.blob()
+            const mp4Blob = rawBlob.type
+              ? rawBlob
+              : new Blob([rawBlob], { type: 'video/mp4' })
+            if (!aborted) {
+              window.__HANDWRITING_VIDEO_BLOB_URL__ = URL.createObjectURL(mp4Blob)
+            }
+          }
+        }
+      } catch {
+        // NewWorldFinale falls back directly to `${BASE_URL}assets/ending-handwriting.m4v`
+      }
+
+      // Sequential warm of secondary inside-planet detail images after handwriting video
+      const secondaryImgs = [
+        `${baseUrl}projects/rag-flow-optimized.png`,
+        `${baseUrl}assets/gaming-setup.jpg`,
+        `${baseUrl}projects/pawlog-overview.png`,
+      ]
+      for (let i = 0; i < secondaryImgs.length; i += 1) {
+        if (aborted) break
+        await new Promise((resolve) => {
+          const img = new Image()
+          img.decoding = 'async'
+          if ('fetchPriority' in img) img.fetchPriority = 'low'
+          img.onload = resolve
+          img.onerror = resolve
+          img.src = secondaryImgs[i]
+        })
+      }
+    }, 600)
+    return () => {
+      aborted = true
+      window.clearTimeout(timer)
+    }
   }, [loadingActive, introPlaying])
 
   // Phase 2B: Gently trickle full-res certificate modal scans 1-by-1 ONLY after

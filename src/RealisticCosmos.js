@@ -61,45 +61,142 @@ const IS_MOBILE_GPU =
   typeof window !== 'undefined' &&
   (window.innerWidth <= 820 || window.matchMedia?.('(pointer: coarse)').matches)
 
+const PRELOAD_TEXTURE_MANIFEST = [
+  { file: 'mars.webp', srgb: true, kb: 305 },
+  { file: 'jupiter.webp', srgb: true, kb: 179 },
+  { file: 'saturn.webp', srgb: true, kb: 48 },
+  { file: 'saturn_ring.png', srgb: true, kb: 12 },
+  { file: 'earth_day.webp', srgb: true, kb: 185 },
+  { file: 'sun.webp', srgb: true, kb: 302 },
+  { file: 'pluto.webp', srgb: true, kb: 228 },
+  { file: 'uranus.webp', srgb: true, kb: 38 },
+  { file: 'neptune.webp', srgb: true, kb: 63 },
+  { file: 'venus.webp', srgb: true, kb: 53 },
+  { file: 'earth_normal.webp', srgb: false, kb: 185 },
+  { file: 'earth_roughness.webp', srgb: false, kb: 144 },
+  { file: 'earth_clouds.webp', srgb: false, kb: 618 },
+  { file: 'mercury.webp', srgb: true, kb: 565 },
+  { file: 'moon.webp', srgb: true, kb: 672 },
+]
+
+const TOTAL_MANIFEST_KB = PRELOAD_TEXTURE_MANIFEST.reduce((acc, item) => acc + item.kb, 0)
+const FILE_KB_MAP = new Map(PRELOAD_TEXTURE_MANIFEST.map((item) => [item.file, item.kb]))
+const FILE_PROGRESS_MAP = new Map()
+const PRELOAD_PROGRESS_LISTENERS = new Set()
+let PRELOAD_SINGLETON_PROMISE = null
+
+function computeWeightedTextureProgress() {
+  let weightedDone = 0
+  PRELOAD_TEXTURE_MANIFEST.forEach(({ file, kb }) => {
+    const frac = FILE_PROGRESS_MAP.get(file) || 0
+    weightedDone += kb * clamp(frac, 0, 1)
+  })
+  return clamp(weightedDone / Math.max(1, TOTAL_MANIFEST_KB), 0, 1)
+}
+
+function emitPreloadProgress() {
+  const ratio = computeWeightedTextureProgress()
+  PRELOAD_PROGRESS_LISTENERS.forEach((fn) => {
+    try {
+      fn(ratio)
+    } catch {
+      // ignore listener error
+    }
+  })
+}
+
+function decodeBlobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(blob)
+    const img = new Image()
+    img.decoding = 'async'
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img
+          .decode()
+          .catch(() => {})
+          .finally(() => resolve(img))
+      } else {
+        resolve(img)
+      }
+    }
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objUrl)
+      reject(err || new Error('Image decode failed'))
+    }
+    img.src = objUrl
+  })
+}
+
+async function fetchTextureImageWithRetry(filename) {
+  const url = planetAssetUrl(filename)
+  const expectedBytes = (FILE_KB_MAP.get(filename) || 120) * 1024
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    const timer = controller ? window.setTimeout(() => controller.abort(), 45000) : 0
+    try {
+      const res = await fetch(url, {
+        cache: 'force-cache',
+        signal: controller?.signal,
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+
+      const totalHeader = Number(res.headers.get('content-length')) || expectedBytes
+      let blob
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader()
+        const chunks = []
+        let received = 0
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          if (value) {
+            chunks.push(value)
+            received += value.byteLength
+            const prev = FILE_PROGRESS_MAP.get(filename) || 0
+            const nextFrac = Math.min(0.92, (received / Math.max(1024, totalHeader)) * 0.92)
+            if (nextFrac > prev + 0.015) {
+              FILE_PROGRESS_MAP.set(filename, nextFrac)
+              emitPreloadProgress()
+            }
+          }
+        }
+        const mime = res.headers.get('content-type') || (filename.endsWith('.png') ? 'image/png' : 'image/webp')
+        blob = new Blob(chunks, { type: mime })
+      } else {
+        blob = await res.blob()
+      }
+
+      if (timer) window.clearTimeout(timer)
+      const img = await decodeBlobToImage(blob)
+      return img
+    } catch {
+      if (timer) window.clearTimeout(timer)
+      if (attempt < 2) {
+        await new Promise((r) => window.setTimeout(r, 350 * (attempt + 1)))
+      }
+    }
+  }
+
+  // Final fallback via native HTMLImageElement if fetch stream was blocked
+  return new Promise((resolve, reject) => {
+    TEXTURE_LOADER.load(
+      url,
+      (loaded) => resolve(loaded.image),
+      undefined,
+      (err) => reject(err),
+    )
+  })
+}
+
 function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {}) {
   const key = `${filename}_${srgb ? 'srgb' : 'lin'}`
   if (TEXTURE_CACHE.has(key)) {
     return TEXTURE_CACHE.get(key)
   }
 
-  const settle = (tex) => {
-    tex.userData.loaded = true
-    TEXTURE_READY.add(tex)
-    const waiting = TEXTURE_PENDING.get(tex) || []
-    TEXTURE_PENDING.delete(tex)
-    waiting.forEach((fn) => {
-      try {
-        fn(tex)
-      } catch {
-        // ignore listener errors
-      }
-    })
-    notifyTextureLoaded()
-  }
-
-  const tex = markShared(
-    TEXTURE_LOADER.load(
-      planetAssetUrl(filename),
-      (loadedTex) => {
-        const img = loadedTex?.image
-        if (img && typeof img.decode === 'function') {
-          img
-            .decode()
-            .catch(() => {})
-            .finally(() => settle(tex))
-        } else {
-          settle(tex)
-        }
-      },
-      undefined,
-      () => settle(tex),
-    ),
-  )
+  const tex = markShared(new THREE.Texture())
   tex.userData.loaded = false
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   tex.anisotropy = IS_MOBILE_GPU ? Math.min(4, anisotropy) : anisotropy
@@ -107,58 +204,77 @@ function getSharedPlanetTexture(filename, { srgb = true, anisotropy = 16 } = {})
   tex.wrapT = THREE.ClampToEdgeWrapping
   tex.minFilter = THREE.LinearMipmapLinearFilter
   tex.magFilter = THREE.LinearFilter
+  tex.generateMipmaps = true
+
+  const settle = (hasImage) => {
+    FILE_PROGRESS_MAP.set(filename, 1)
+    emitPreloadProgress()
+    if (hasImage) {
+      tex.userData.loaded = true
+      tex.needsUpdate = true
+      TEXTURE_READY.add(tex)
+      const waiting = TEXTURE_PENDING.get(tex) || []
+      TEXTURE_PENDING.delete(tex)
+      waiting.forEach((fn) => {
+        try {
+          fn(tex)
+        } catch {
+          // ignore listener errors
+        }
+      })
+      notifyTextureLoaded()
+    }
+  }
+
+  fetchTextureImageWithRetry(filename)
+    .then((img) => {
+      if (img) {
+        tex.image = img
+        settle(true)
+      } else {
+        settle(false)
+      }
+    })
+    .catch(() => {
+      settle(false)
+    })
 
   TEXTURE_CACHE.set(key, tex)
   return tex
 }
 
-const PRELOAD_TEXTURE_MANIFEST = [
-  { file: 'sun.webp', srgb: true },
-  { file: 'earth_day.webp', srgb: true },
-  { file: 'mars.webp', srgb: true },
-  { file: 'jupiter.webp', srgb: true },
-  { file: 'saturn.webp', srgb: true },
-  { file: 'saturn_ring.png', srgb: true },
-  { file: 'venus.webp', srgb: true },
-  { file: 'mercury.webp', srgb: true },
-  { file: 'uranus.webp', srgb: true },
-  { file: 'neptune.webp', srgb: true },
-  { file: 'pluto.webp', srgb: true },
-  { file: 'earth_clouds.webp', srgb: false },
-  { file: 'earth_normal.webp', srgb: false },
-  { file: 'earth_roughness.webp', srgb: false },
-  { file: 'moon.webp', srgb: true },
-]
-
 export function preloadPlanetTextures(onProgress) {
-  const total = PRELOAD_TEXTURE_MANIFEST.length
-  let completed = 0
-  const report = () => {
-    if (typeof onProgress === 'function') {
-      onProgress(completed / total, completed, total)
-    }
+  if (typeof onProgress === 'function') {
+    PRELOAD_PROGRESS_LISTENERS.add(onProgress)
+    onProgress(computeWeightedTextureProgress())
   }
 
-  // Controlled concurrency (5 parallel streams) + per-texture 12s safety valve
-  // so mobile/VPN connections never suffer HTTP stream contention or dead sockets!
+  if (PRELOAD_SINGLETON_PROMISE) {
+    return PRELOAD_SINGLETON_PROMISE
+  }
+
+  const total = PRELOAD_TEXTURE_MANIFEST.length
   let cursor = 0
+
   const loadOne = ({ file, srgb }) =>
     new Promise((resolve) => {
       let settled = false
-      const done = (tex) => {
+      const finish = (tex) => {
         if (settled) return
         settled = true
-        window.clearTimeout(safetyTimer)
-        completed += 1
-        report()
+        window.clearTimeout(hardCapTimer)
+        FILE_PROGRESS_MAP.set(file, 1)
+        emitPreloadProgress()
         resolve(tex)
       }
       const tex = getSharedPlanetTexture(file, { srgb })
-      const safetyTimer = window.setTimeout(() => done(tex), 12000)
-      whenPlanetTextureReady(tex, () => done(tex))
+      // Generous 120s hard safety cap so real slow networks ALWAYS finish genuine
+      // planet texture download & decode instead of entering space with blank spheres!
+      const hardCapTimer = window.setTimeout(() => finish(tex), 120000)
+      whenPlanetTextureReady(tex, () => finish(tex))
     })
 
-  const workerCount = Math.min(5, total)
+  const workerCount = Math.min(6, total)
   const workers = Array.from({ length: workerCount }, async () => {
     while (cursor < total) {
       const idx = cursor
@@ -167,7 +283,12 @@ export function preloadPlanetTextures(onProgress) {
     }
   })
 
-  return Promise.all(workers)
+  PRELOAD_SINGLETON_PROMISE = Promise.all(workers).then((res) => {
+    emitPreloadProgress()
+    return res
+  })
+
+  return PRELOAD_SINGLETON_PROMISE
 }
 
 export function initAllPlanetTexturesOnRenderer(renderer) {
@@ -608,13 +729,14 @@ export function buildRealisticPlanetGroup(
   let ringsMesh = null
   if (kind === 'saturn') {
     const ringTex = createSaturnRingsTexture()
+    const ringReady = isPlanetTextureReady(ringTex)
     const ringGeo = reg(createRadialRingGeometry(radius * 1.23, radius * 2.42, 128))
     const ringMat = reg(
       new THREE.MeshStandardMaterial({
-        map: ringTex,
+        map: ringReady ? ringTex : null,
         color: '#fff4de',
         emissive: '#d8c198',
-        emissiveMap: ringTex,
+        emissiveMap: ringReady ? ringTex : null,
         emissiveIntensity: 0.42,
         transparent: true,
         alphaTest: 0.01,
@@ -624,6 +746,13 @@ export function buildRealisticPlanetGroup(
         depthWrite: false,
       }),
     )
+    if (!ringReady) {
+      whenPlanetTextureReady(ringTex, () => {
+        ringMat.map = ringTex
+        ringMat.emissiveMap = ringTex
+        ringMat.needsUpdate = true
+      })
+    }
     ringsMesh = new THREE.Mesh(ringGeo, ringMat)
     ringsMesh.rotation.x = Math.PI * 0.41
     ringsMesh.rotation.y = 0.22

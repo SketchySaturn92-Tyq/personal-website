@@ -45,6 +45,8 @@ const HANDWRITING_STAR_FRAG = /* glsl */ `
   }
 `
 
+const BASE_URL = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+
 export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy }) {
   const canvasWrapRef = useRef(null)
   const flashRef = useRef(null)
@@ -67,14 +69,25 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
     return () => window.removeEventListener('keydown', onKey)
   }, [onBackToGalaxy])
 
-  // Defer video buffering until 2.4s AFTER mount so the Star Trek warp-in runs at a locked 60fps with ZERO media I/O hitch!
+  // Start video buffering promptly (immediate if already preloaded into RAM Blob URL,
+  // or 700ms after warp-in) so readyState >= 3 well before starscript begins!
   useEffect(() => {
+    const v = videoRef.current
+    if (!v) return undefined
+    const preloadedBlobUrl =
+      typeof window !== 'undefined' ? window.__HANDWRITING_VIDEO_BLOB_URL__ : null
+    if (preloadedBlobUrl) {
+      v.src = preloadedBlobUrl
+      v.preload = 'auto'
+      v.load()
+      return undefined
+    }
     const deferTimer = window.setTimeout(() => {
       if (videoRef.current) {
         videoRef.current.preload = 'auto'
         videoRef.current.load()
       }
-    }, 2400)
+    }, 700)
 
     return () => {
       window.clearTimeout(deferTimer)
@@ -360,6 +373,10 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
         setStagePhase('starscript')
       }
 
+      if (videoTex && videoEl && videoEl.readyState >= 2) {
+        videoTex.needsUpdate = true
+      }
+
       renderer.render(scene, camera)
       rafId = window.requestAnimationFrame(animate)
     }
@@ -410,26 +427,49 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
     v.addEventListener('playing', handlePlaying)
     v.addEventListener('ended', handleEnded)
 
-    v.currentTime = 0
-    v.playbackRate = 3.6
-    v.play()
-      .then(() => {
-        v.playbackRate = 3.6
-        if (revealUniformRef.current.value === 0) {
-          window.setTimeout(() => {
-            fadeRaf = window.requestAnimationFrame(fadeRevealIn)
-          }, 65)
+    const startPlay = () => {
+      v.muted = true
+      v.playsInline = true
+      if (v.readyState >= 1) {
+        try {
+          v.currentTime = 0
+        } catch {
+          // ignore pre-seek error
         }
-      })
-      .catch(() => {
-        revealUniformRef.current.value = 1
-        setSignatureFinished(true)
-      })
+      }
+      v.playbackRate = 3.6
+      v.play()
+        .then(() => {
+          v.playbackRate = 3.6
+          if (revealUniformRef.current.value === 0) {
+            window.setTimeout(() => {
+              fadeRaf = window.requestAnimationFrame(fadeRevealIn)
+            }, 65)
+          }
+        })
+        .catch(() => {
+          if (v.readyState < 2) {
+            v.addEventListener('canplay', startPlay, { once: true })
+          } else {
+            revealUniformRef.current.value = 1
+            setSignatureFinished(true)
+          }
+        })
+    }
+
+    if (v.readyState >= 2) {
+      startPlay()
+    } else {
+      v.preload = 'auto'
+      v.addEventListener('canplay', startPlay, { once: true })
+      startPlay()
+    }
 
     return () => {
       window.cancelAnimationFrame(fadeRaf)
       v.removeEventListener('playing', handlePlaying)
       v.removeEventListener('ended', handleEnded)
+      v.removeEventListener('canplay', startPlay)
     }
   }, [stagePhase])
 
@@ -461,15 +501,14 @@ export default function NewWorldFinale({ copy, isExiting = false, onBackToGalaxy
         className="newworld-video-source"
         muted
         playsInline
-        preload="none"
-        crossOrigin="anonymous"
+        preload="auto"
       >
         <source
-          src={`${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '')}assets/ending-handwriting.m4v`}
+          src={`${BASE_URL}assets/ending-handwriting.m4v`}
           type="video/mp4"
         />
         <source
-          src={`${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '')}assets/ending-handwriting.mov`}
+          src={`${BASE_URL}assets/ending-handwriting.mov`}
           type="video/quicktime"
         />
       </video>

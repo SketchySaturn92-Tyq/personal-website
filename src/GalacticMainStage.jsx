@@ -1393,8 +1393,7 @@ export default function GalacticMainStage({
     }
 
     const unsubTex = onPlanetTextureLoaded(() => {
-      // 贴图解码完成后必须重绘，否则兜底色会一直停在画面上，
-      // 用户看到的就不是完整星体了。
+      initAllPlanetTexturesOnRenderer(renderer)
       if (!pausedRef.current) {
         wakeLoopRef.current?.()
         renderer.render(scene, camera)
