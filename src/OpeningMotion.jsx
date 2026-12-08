@@ -851,26 +851,28 @@ export default function OpeningMotion({
       const p = clamp(elapsed / TOTAL_DURATION_MS, 0, 1)
       const timeSec = elapsed * 0.001
 
-      if (!portalNotifiedRef.current && p >= 0.985) {
+      if (!portalNotifiedRef.current && p >= 0.996) {
         portalNotifiedRef.current = true
         callbacksRef.current.onPortalOpen?.()
       }
 
-      if (!passthroughApplied && p >= 0.94) {
+      if (!passthroughApplied && p >= 0.955) {
         passthroughApplied = true
         stage.classList.add('is-passthrough')
       }
 
-      // Solar System Planar Map reveals at p = 0.60..1.00 (all WebP planet textures already in VRAM!)
+      // Solar System Planar Map reveals at p = 0.60..0.96, then dissolves cleanly before starfield handoff
       const chartReveal = easeOutCubic(phase(p, 0.6, 0.69))
-      solarSystemStage.visible = chartReveal > 0.01
+      const handoffFade = 1 - easeInOutCubic(phase(p, 0.935, 0.975))
+      solarSystemStage.visible = chartReveal > 0.01 && handoffFade > 0.01
       if (p >= 0.52 || solarSystemStage.visible) {
         const orrery = ensureFullOrrery()
         if (solarSystemStage.visible) {
           starfield.material.uniforms.uTime.value = timeSec
-          starfield.material.uniforms.uOpacity.value = chartReveal
-          orrery.update(timeSec, chartReveal)
+          starfield.material.uniforms.uOpacity.value = chartReveal * handoffFade
+          orrery.update(timeSec, chartReveal * handoffFade)
         } else {
+          starfield.material.uniforms.uOpacity.value = 0
           orrery.update(timeSec, 0)
         }
         orrery.getPlanetWorldPos('earth', earthWorldPos)
@@ -1083,7 +1085,7 @@ export default function OpeningMotion({
       // -----------------------------------------------------------------------
       const beamCam = easeInOutCubic(phase(p, 0.26, 0.42))
       const mapCam = easeInOutCubic(phase(p, 0.61, 0.73))
-      const diveToShip = easeInOutCubic(phase(p, 0.93, 1.0))
+      const diveToShip = easeInOutCubic(phase(p, 0.87, 0.945))
 
       const aspectZoom = width < 900 ? 1.22 : 1.0
 
@@ -1096,13 +1098,13 @@ export default function OpeningMotion({
       const galLookZ = lerp(0.1, 0.25, beamCam)
 
       const shipWorld = starship.group.position
-      const chartCamX = lerp(0, shipWorld.x * 0.85, diveToShip)
-      const chartCamY = lerp(CHART_BASE_Y + 52.0 * aspectZoom, shipWorld.y + 1.8, diveToShip)
-      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * aspectZoom, shipWorld.z + 6.0, diveToShip)
+      const chartCamX = lerp(0, shipWorld.x * 0.82, diveToShip)
+      const chartCamY = lerp(CHART_BASE_Y + 52.0 * aspectZoom, shipWorld.y + 1.58, diveToShip)
+      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * aspectZoom, shipWorld.z + 5.4, diveToShip)
 
-      const chartLookX = lerp(0, shipWorld.x, diveToShip)
-      const chartLookY = lerp(CHART_BASE_Y, shipWorld.y + 0.15, diveToShip)
-      const chartLookZ = lerp(CHART_BASE_Z - 1.5, shipWorld.z - 9.5, diveToShip)
+      const chartLookX = lerp(0, shipWorld.x * 0.88, diveToShip)
+      const chartLookY = lerp(CHART_BASE_Y, shipWorld.y + 0.22, diveToShip)
+      const chartLookZ = lerp(CHART_BASE_Z - 1.5, shipWorld.z - 12.0, diveToShip)
 
       camera.position.set(
         lerp(galCamX, chartCamX, mapCam),
@@ -1117,7 +1119,7 @@ export default function OpeningMotion({
 
       renderer.render(scene, camera)
 
-      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.94, 1.0)))
+      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.955, 1.0)))
       if (hudRef.current) {
         hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.88, 0.96)))
       }
@@ -1278,7 +1280,7 @@ export default function OpeningMotion({
           if (!item?.userData?.shared) item?.dispose?.()
         })
         renderer.dispose()
-      }, 220)
+      }, 1200)
     }
   }, [])
 

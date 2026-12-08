@@ -272,9 +272,19 @@ void main() {
 
     // Act 3: Kerr Ring Singularity (r=0, θ=π/2) & Helical Closed Timelike Curve Throat
     if(ray.x>=.5 && uCtcBlend>.004 && uSpin>.08 && transmission>.01) {
-        float ringScale=2.68*uSpin;
-        float tiltAspect=mix(.30,.94,se);
-        vec2 rUv=vec2(kerrPos.x,kerrPos.y/max(.22,tiltAspect));
+        // Rigorous geometric centroid of the visible Bardeen D-shaped shadow cavity:
+        // Upper bound is the photon-sphere arch (+CRIT); lower bound is clipped by the
+        // foreground accretion disk inner rim r_ISCO lensed at inclination uElevation.
+        float rIscoCur=mix(6.,4.55,uSpin*uSpin);
+        float bFront=min(CRIT,se*rIscoCur/sqrt(max(.25,1.-2./rIscoCur)));
+        float xCenter=.16*CRIT*uSpin*ce*.5;
+        float yCenter=.5*(CRIT-bFront);
+        float cavityHalfH=.5*(CRIT+bFront);
+        vec2 ctcPos=kerrPos-vec2(xCenter,yCenter);
+
+        float ringScale=min(2.68*uSpin,cavityHalfH*.78);
+        float tiltAspect=mix(.46,.94,se);
+        vec2 rUv=vec2(ctcPos.x,ctcPos.y/max(.36,tiltAspect));
         float rho=length(rUv);
         float thetaRing=atan(rUv.y,rUv.x);
 
@@ -283,7 +293,7 @@ void main() {
         float ringHalo=exp(-pow((rho-ringScale)/.28,2.))*(.28+.16*uBoost);
         vec3 ringCol=mix(vec3(1.,.78,.46),vec3(.52,.86,1.),.5+.5*sin(thetaRing*2.-phaseRate));
 
-        float inThroat=smoothstep(CRIT*.96,ringScale*.30,rawImpact);
+        float inThroat=smoothstep(cavityHalfH*.94,ringScale*.28,length(ctcPos));
         float logRho=log(max(.14,rho));
         float helixPhase=thetaRing*3.+logRho*5.4+phaseRate*1.25;
         float ctcRibbon=pow(max(0.,cos(helixPhase)),8.)*exp(-pow((rho-ringScale*.68)/(ringScale*.60+.12),2.));

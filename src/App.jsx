@@ -343,7 +343,7 @@ export default function App() {
       img.src = scans[idx]
       idx += 1
     }
-    timer = window.setTimeout(loadNext, 800)
+    timer = window.setTimeout(loadNext, 1800)
     return () => {
       stopped = true
       window.clearTimeout(timer)
@@ -520,7 +520,9 @@ export default function App() {
             onComplete={() => {
               setStageLive(true)
               setIntroPlaying(false)
-              setIntroMounted(false)
+              window.setTimeout(() => {
+                setIntroMounted(false)
+              }, 1400)
             }}
           />
         )}
