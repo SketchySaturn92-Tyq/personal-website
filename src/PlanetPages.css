@@ -1480,16 +1480,11 @@
   display: grid;
   grid-template-columns: clamp(190px, 24vw, 280px) minmax(0, 1fr);
   gap: clamp(18px, 2.6vw, 40px);
-  /* Keep the rail pinned to the top of the row: it must never re-centre itself
-     when the detail panel grows. Only the whole grid may be centred. */
-  align-items: start;
+  align-items: center;
   align-content: safe center;
   padding-top: 0;
 }
 
-/* Put the rail and the detail panel on one shared top line, then centre the whole
-   block. The block height is a constant, so that top line never moves when the
-   panel changes height between tabs; the rail stays put. */
 .planet-page--saturn .planet-body {
   justify-content: center;
 }
@@ -1497,20 +1492,17 @@
 .planet-page--saturn .pluto-layout {
   min-height: min(760px, 100%);
   align-content: safe center;
-  align-items: start;
+  align-items: center;
 }
 
 .planet-page--saturn .pluto-rail {
-  align-self: start;
-  /* Cancel the global sticky offset (top: 24px) so this rail's top edge sits
-     exactly on the detail panel's top edge. The row height is fixed, so the
-     shared top line never moves when switching tabs. */
+  align-self: center;
   position: static;
   top: auto;
 }
 
 .planet-page--saturn .pluto-stage {
-  align-self: start;
+  align-self: center;
 }
 
 .pluto-rail {
@@ -1659,7 +1651,7 @@
   background: rgba(10, 14, 25, 0.88);
   backdrop-filter: blur(18px);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52);
-  align-self: start;
+  align-self: center;
   width: 100%;
   min-width: 0;
 }
