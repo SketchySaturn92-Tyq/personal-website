@@ -28,6 +28,27 @@ const PROJECT_ICON_MAP = {
   'ucl-bsc-2025': FileText,
 }
 
+const SATURN_CATEGORIES = [
+  {
+    id: 'games',
+    icon: Gamepad2,
+    fallbackLabel: '个人游戏',
+    slotIds: ['app', 'seven-day-directive', 'backpack-battles', 'pompompurin-shop'],
+  },
+  {
+    id: 'tools',
+    icon: Terminal,
+    fallbackLabel: '开发工具',
+    slotIds: ['mini-codex', 'antigravity-proxy-macos', 'qboard'],
+  },
+  {
+    id: 'research',
+    icon: BookOpen,
+    fallbackLabel: '科研成果',
+    slotIds: ['ucl-msc-2026', 'ucl-bsc-2025'],
+  },
+]
+
 export default function PlanetStandalonePage({
   planetId,
   copy,
@@ -40,6 +61,7 @@ export default function PlanetStandalonePage({
   const sectionRef = useRef(null)
 
   const [expandedYear, setExpandedYear] = useState('2026')
+  const [buildsCategory, setBuildsCategory] = useState('games')
   const [buildsSlot, setBuildsSlot] = useState('app')
   const [activeGameIdx, setActiveGameIdx] = useState(0)
 
@@ -98,6 +120,24 @@ export default function PlanetStandalonePage({
     () => standaloneProjects.find((p) => p.id === buildsSlot) || null,
     [buildsSlot, standaloneProjects],
   )
+
+  const currentSaturnCategory = useMemo(
+    () => SATURN_CATEGORIES.find((cat) => cat.id === buildsCategory) || SATURN_CATEGORIES[0],
+    [buildsCategory],
+  )
+
+  const visibleSaturnProjects = useMemo(
+    () =>
+      standaloneProjects.filter((proj) => currentSaturnCategory.slotIds.includes(proj.id)),
+    [currentSaturnCategory, standaloneProjects],
+  )
+
+  const handleSelectBuildsCategory = (cat) => {
+    setBuildsCategory(cat.id)
+    if (!cat.slotIds.includes(buildsSlot)) {
+      setBuildsSlot(cat.slotIds[0])
+    }
+  }
 
   // Preload & pre-decode full-res certificate images as soon as Jupiter opens
   // so clicking any award pops up the high-res image instantaneously!
@@ -327,17 +367,43 @@ export default function PlanetStandalonePage({
               )}
             </div>
 
-            <div className="pluto-slot-list">
-              <button
-                type="button"
-                className={`pluto-slot-btn${buildsSlot === 'app' ? ' is-active' : ''}`}
-                onClick={() => setBuildsSlot('app')}
-              >
-                <Gamepad2 size={15} />
-                <span>{copy.galaxyHud.plutoSlotApp}</span>
-              </button>
+            <div className="saturn-cat-tabs" role="tablist" aria-label={copy.builds.headline}>
+              {SATURN_CATEGORIES.map((cat) => {
+                const CatIcon = cat.icon
+                const isActive = buildsCategory === cat.id
+                const count = cat.slotIds.filter(
+                  (id) => id === 'app' || standaloneProjects.some((p) => p.id === id),
+                ).length
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`saturn-cat-tab${isActive ? ' is-active' : ''}`}
+                    onClick={() => handleSelectBuildsCategory(cat)}
+                  >
+                    <CatIcon size={13} />
+                    <span>{copy.builds.categories?.[cat.id] || cat.fallbackLabel}</span>
+                    <em className="saturn-cat-tab__count">{count}</em>
+                  </button>
+                )
+              })}
+            </div>
 
-              {standaloneProjects.map((proj) => {
+            <div className="pluto-slot-list">
+              {currentSaturnCategory.slotIds.includes('app') && (
+                <button
+                  type="button"
+                  className={`pluto-slot-btn${buildsSlot === 'app' ? ' is-active' : ''}`}
+                  onClick={() => setBuildsSlot('app')}
+                >
+                  <Gamepad2 size={15} />
+                  <span>{copy.galaxyHud.plutoSlotApp}</span>
+                </button>
+              )}
+
+              {visibleSaturnProjects.map((proj) => {
                 const IconComp = PROJECT_ICON_MAP[proj.id] || FolderGit2
                 return (
                   <button
@@ -360,7 +426,7 @@ export default function PlanetStandalonePage({
                 <div className="pluto-app-panel__top">
                   <div className="nengwan-brand">
                     <img
-                      src={`${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '')}projects/nengwan/icon.png`}
+                      src={`${(import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')}projects/nengwan/icon.png`}
                       alt={copy.builds.appTitle}
                       className="nengwan-brand__icon"
                       decoding="sync"

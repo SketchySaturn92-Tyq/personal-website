@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Event Horizon · 克尔黑洞与时间逆转观测台 (Kerr–Carter CTC Geodesic Observatory)
+ * Event Horizon · 黑洞观测器 & 时空逆转交互导览
  *
- * Upgraded from static Schwarzschild (a = 0) to a relativistic spinning Kerr black hole
- * (0 <= a/M <= 0.998) with:
- *   1. Bardeen D-shaped Kerr shadow asymmetry + spin-dependent ISCO & Doppler beaming
- *   2. Lense–Thirring frame-dragging starfield vortex + Cauchy horizon blue-sheet caustics
- *   3. Exact Kerr–Carter Closed Timelike Curve (CTC) time-reversal physics inside the
- *      ring-singularity negative-r throat (g_φφ = r² + a² + 2Ma²/r < 0 => dt/dτ < 0)
- *   4. Dual live relativistic clocks (proper time τ always forward vs cosmos coordinate time Δt
- *      reversing backward!) + interactive Spacetime Light-Cone & CTC Worldline phase diagram
+ * Experience flow:
+ *   Act 0 (intro)   — 100% pristine original Schwarzschild black hole (a = 0),
+ *                     followed by a gentle poetic invitation ("如果能够逆转时空的话……").
+ *   Act 1 (spin)    — Spin up to a near-extremal Kerr black hole (a/M -> 0.988),
+ *                     opening the Ring Singularity & Bardeen D-shaped shadow without overexposure.
+ *   Act 2 (horizon) — Cross outer & inner Cauchy horizons (Δ(r) < 0), swapping space & time
+ *                     roles with a sapphire Cauchy blue-sheet caustic ring.
+ *   Act 3 (ctc)     — Enter Carter's Closed Timelike Curve throat (r ∈ (-r_CTC, 0), g_φφ < 0),
+ *                     reversing plasma flow & cosmos clock Δt while proper clock τ ticks forward,
+ *                     with a single tactile "按住加速逆转时空" interaction!
  */
 
 const VERTEX_SHADER = `
@@ -37,6 +39,7 @@ uniform float uDetail;
 uniform float uSpin;
 uniform float uCauchyBlend;
 uniform float uCtcBlend;
+uniform float uBoost;
 uniform bool uEncoded;
 const float PI = 3.141592654;
 const float CRIT = 5.196152423;
@@ -47,13 +50,6 @@ float hash21(vec2 p) {
     return fract((h.x+h.y)*h.z);
 }
 float grain(vec2 p) {
-    vec2 cell=floor(p), f=fract(p);
-    f=f*f*f*(f*(f*6.-15.)+10.);
-    return mix(mix(hash21(cell),hash21(cell+vec2(1.,0.)),f.x),
-               mix(mix(hash21(cell+vec2(0.,1.)),hash21(cell+vec2(1.)),f.x),
-                   mix(hash21(cell+vec2(0.,1.)),hash21(cell+vec2(1.)),f.x),.5),f.y);
-}
-float grain2(vec2 p) {
     vec2 cell=floor(p), f=fract(p);
     f=f*f*f*(f*(f*6.-15.)+10.);
     return mix(mix(hash21(cell),hash21(cell+vec2(1.,0.)),f.x),
@@ -85,10 +81,10 @@ vec3 deepSky(vec3 direction,float footprint) {
                starPlane(direction.xz,footprint)*weight.y+
                starPlane(direction.xy,footprint)*weight.z;
     vec2 cloud=direction.xz*4.+direction.y*vec2(2.4,-1.7);
-    float dust=grain2(cloud)*.58+grain2(cloud*2.8+7.)*.29+grain2(cloud*7.7)*.13;
+    float dust=grain(cloud)*.58+grain(cloud*2.8+7.)*.29+grain(cloud*7.7)*.13;
     float latitude=dot(direction,normalize(vec3(.36,.82,.19)));
     float galaxy=exp(-latitude*latitude*34.)*pow(dust,2.7);
-    return stars+vec3(.000019,.000025,.000043)+galaxy*vec3(.00048,.00034,.00023);
+    return stars+vec3(.000019,.000025,.000043)+galaxy*vec3(.00045,.00032,.00021);
 }
 
 vec2 advance(vec2 state,float h) {
@@ -134,10 +130,9 @@ float orbitalNoise(float radius,float phase,float radialFrequency,float cells,ve
 }
 
 vec2 flowingMaterial(float radius,float angle,float age,float epoch,float footprint) {
-    // Kerr angular velocity Ω = 1 / (r^(3/2) + a_*) with spin-accelerated inner shear
-    float kerrBoost=1.+.42*uSpin;
-    float orbitalSpeed=.30*kerrBoost*pow(8./max(2.2,radius+uSpin*.5),1.5);
-    float phase=angle-.10*uTime-(orbitalSpeed-.10)*age+(.74+.32*uSpin)*log(max(.35,radius/6.));
+    float kerrBoost=1.+.34*uSpin;
+    float orbitalSpeed=.30*kerrBoost*pow(8./max(3.6,radius),1.5);
+    float phase=angle-.10*uTime-(orbitalSpeed-.10)*age+(.74+.24*uSpin)*log(max(.5,radius/6.));
     vec2 seed=vec2(27.,9.)+epoch*vec2(17.37,31.71);
     float broad=orbitalNoise(radius,phase,.52,13.,seed,footprint);
     float warped=radius+.90*(broad-.5);
@@ -156,9 +151,10 @@ vec3 thermalColor(float kelvin) {
 vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impact,float arc) {
     float w=state.x;
     float radius=1./max(.00001,w);
-    // Kerr prograde ISCO contracts from 6.0M (a=0) inward toward horizon as spin -> 1!
-    float rIsco=mix(6.,3.15,uSpin*uSpin);
-    float wMax=1./(rIsco*.96);
+    // At uSpin = 0: 100% identical to original pristine Schwarzschild (rIsco = 6.0)!
+    // As uSpin -> 1: ISCO contracts gently inward while wNorm preserves velvety HDR exposure!
+    float rIsco=mix(6.,4.55,uSpin*uSpin);
+    float wMax=1./(rIsco*.965);
     float footprint;
 #ifdef GL_OES_standard_derivatives
     footprint=max(pixel*.45,abs(dFdx(radius))+abs(dFdy(radius)));
@@ -170,7 +166,7 @@ vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impac
     footprint*=1.+order*.5/max(.12,abs(impact-CRIT));
 #endif
     if(w<=.025 || w>=wMax)return vec4(0.);
-    float frameDragAz=uSpin*1.35*pow(w,1.35);
+    float frameDragAz=uSpin*.85*pow(w,1.3);
     float angle=atan(az.y,az.x)+uYaw+frameDragAz;
     const float lifetime=22.;
     float age0=mod(uTime,lifetime);
@@ -183,30 +179,31 @@ vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impac
     vec2 material=mix(material1,material0,blend);
     float detail=0.;
     if(uDetail>.3 && order<1.5) {
-        float phase=angle-.15*uTime+(.74+.28*uSpin)*log(max(.35,radius/6.));
+        float phase=angle-.15*uTime+(.74+.20*uSpin)*log(max(.5,radius/6.));
         detail=orbitalNoise(material.y,phase,11.3,149.,vec2(17.,63.),footprint)-.5;
         detail+=.35*(orbitalNoise(material.y+.065*detail,phase,26.,233.,vec2(41.,89.),footprint)-.5);
     }
     float flow=exp(material.x+.48*detail);
-    float inner=1.-exp(-max(0.,radius-rIsco)/.62);
+    float inner=1.-exp(-max(0.,radius-rIsco)/.68);
     float taper=exp(-pow(radius/22.,3.4));
     float density=flow*exp(-pow(radius/26.,4.));
-    float opacity=smoothstep(rIsco-.02,rIsco+.09,radius)*(1.-exp(-10.*density));
-    // Kerr relativistic Doppler factor enhanced by frame dragging
-    float dopplerSpin=1.+.28*uSpin;
-    float shift=sqrt(clamp(1.-2.75/(radius+1.35*uSpin),.06,1.))/
-                max(.33,1.+dopplerSpin*cos(uElevation)*position.x*pow(w,1.45));
-    float heat=2.55*pow(5.6*w,2.42)*inner*taper*flow*pow(shift,3.05);
-    float temperature=clamp((4250.+950.*uSpin)*pow(8.*w,.58)*pow(shift,.86)*pow(flow,.16),1300.,9600.);
-    vec3 emission=thermalColor(temperature)*heat;
-    emission+=thermalColor(max(1600.,temperature*.8))*.024*pow(8.*w,1.2)*taper*flow*inner;
+    float opacity=smoothstep(rIsco-.01,rIsco+.08,radius)*(1.-exp(-10.*density));
 
-    // During Kerr CTC Time Reversal (dt/dτ < 0), inner plasma filaments acquire a delicate
-    // Cerenkov-cyan & chronal-violet phase harmonic along high-order lensed photon rings!
+    // Normalized inverse-radius keeps high-spin Kerr disk rich molten gold/sapphire (NEVER blown white!)
+    float wNorm=w*(rIsco/6.);
+    float dopplerGain=1.+.16*uSpin;
+    float shift=sqrt(clamp(1.-3./max(3.2,radius*(6./rIsco)),.08,1.))/
+                max(.37,1.+dopplerGain*cos(uElevation)*position.x*pow(wNorm,1.5));
+    float heat=2.55*pow(6.*wNorm,2.5)*inner*taper*flow*pow(shift,3.);
+    float temperature=clamp((4250.+520.*uSpin)*pow(8.*wNorm,.58)*pow(shift,.82)*pow(flow,.16),1300.,8600.);
+    vec3 emission=thermalColor(temperature)*heat;
+    emission+=thermalColor(max(1600.,temperature*.8))*.024*pow(8.*wNorm,1.2)*taper*flow*inner;
+
+    // Subtle Cerenkov-cyan & champagne-violet chronal phase shift when time runs backward (CTC)
     if(uCtcBlend>.005) {
-        float chronalWave=.5+.5*sin(angle*3.-uProperPhase*3.4+radius*1.4);
-        vec3 chronalTint=mix(vec3(.32,.78,1.),vec3(.82,.62,1.),chronalWave);
-        emission=mix(emission,emission*.62+chronalTint*heat*.48,uCtcBlend*.58);
+        float chronalWave=.5+.5*sin(angle*3.-uProperPhase*(2.6+uBoost*3.5)+radius*1.3);
+        vec3 chronalTint=mix(vec3(.26,.76,1.),vec3(.78,.60,1.),chronalWave);
+        emission=mix(emission,emission*.68+chronalTint*heat*.36,uCtcBlend*(.42+.18*uBoost));
     }
     return vec4(emission*opacity,opacity);
 }
@@ -221,15 +218,15 @@ void main() {
     float elevation=clamp(uElevation,.018,1.54);
     float se=sin(elevation),ce=cos(elevation);
 
-    // Bardeen (1973) Kerr frame-dragging shadow displacement & D-shaped prograde flattening:
-    // At uSpin = 0 this reduces identically to exact spherical Schwarzschild!
-    float shadowShiftX=1.38*uSpin*ce;
+    // At uSpin = 0 (initial entry): 100% identical to original Schwarzschild geometry!
+    // As uSpin -> 1: smooth Bardeen D-shaped Kerr frame-dragging asymmetry emerges!
+    float shadowShiftX=.82*uSpin*ce;
     vec2 kerrPos=position-vec2(shadowShiftX,0.);
     float rawImpact=max(length(kerrPos),.0001);
     vec2 imageDirection=kerrPos/rawImpact;
     float cosPsi=imageDirection.x;
-    float dShapeScale=1.+uSpin*ce*(.21*cosPsi+.055*(1.-cosPsi*cosPsi));
-    float impact=max(rawImpact/max(.62,dShapeScale),.0001);
+    float dShapeScale=1.+uSpin*ce*(.16*cosPsi+.04*(1.-cosPsi*cosPsi));
+    float impact=max(rawImpact/max(.70,dShapeScale),.0001);
 
     float arc=atan(se,-ce*imageDirection.y);
     vec2 ray=vec2(0.,1./impact);
@@ -238,7 +235,7 @@ void main() {
     float transmission=1.;
     float phi=0.;
     for(int crossing=0;crossing<4;crossing++) {
-        float steps=abs(impact-CRIT)<.28 ? 24. : 16.;
+        float steps=abs(impact-CRIT)<.24 ? 24. : 16.;
         traceArc(ray,arc,phi,steps);
         if(ray.x<=0. || ray.x>.5)break;
         vec4 light=plasma(ray,azimuth,float(crossing),unit,kerrPos,impact,arc);
@@ -249,12 +246,12 @@ void main() {
         arc=PI;
     }
 
-    // Inner Cauchy Horizon (r_-) Relativistic Blue-Sheet Caustic Halo
+    // Act 2: Inner Cauchy Horizon (r_-) Relativistic Blue-Sheet Caustic Ring
     if(uCauchyBlend>.005) {
-        float ringProx=exp(-pow((impact-CRIT)/(.16+.08*uCauchyBlend),2.));
-        float azShimmer=.68+.32*sin(atan(imageDirection.y,imageDirection.x)*5.-uProperPhase*2.6);
-        vec3 blueSheet=mix(vec3(.18,.62,1.),vec3(.78,.58,1.),.5+.5*cosPsi);
-        gas+=transmission*blueSheet*ringProx*azShimmer*uCauchyBlend*.42;
+        float ringProx=exp(-pow((impact-CRIT)/(.14+.06*uCauchyBlend),2.));
+        float azShimmer=.70+.30*sin(atan(imageDirection.y,imageDirection.x)*4.-uProperPhase*2.4);
+        vec3 blueSheet=mix(vec3(.22,.68,1.),vec3(.78,.58,1.),.5+.5*cosPsi);
+        gas+=transmission*blueSheet*ringProx*azShimmer*uCauchyBlend*.36;
     }
 
     vec3 background=vec3(0.);
@@ -263,8 +260,7 @@ void main() {
         vec3 up=vec3(0.,ce,-se);
         vec3 tangent=vec3(imageDirection.x,0.,0.)+up*imageDirection.y;
         vec3 direction=normalize(observer*cos(phi)+tangent*(sin(phi)+impact/28.));
-        // Lense–Thirring frame-dragging swirl of lensed background stars near horizon!
-        float dragTwist=uSpin*2.35/(1.+.16*impact*impact);
+        float dragTwist=uSpin*1.95/(1.+.18*impact*impact);
         float yawTotal=uYaw+dragTwist;
         direction.xz=mat2(cos(yawTotal),-sin(yawTotal),sin(yawTotal),cos(yawTotal))*direction.xz;
         float footprint=unit/28.;
@@ -274,39 +270,33 @@ void main() {
         background=deepSky(direction,footprint)*transmission;
     }
 
-    // =========================================================================
-    // KERR RING SINGULARITY (r=0, θ=π/2) & CARTER CTC TIME-REVERSAL THROAT (r < 0)
-    // Opens ONLY when Kerr spin a > 0 AND observer plunges into the CTC regime!
-    // =========================================================================
+    // Act 3: Kerr Ring Singularity (r=0, θ=π/2) & Helical Closed Timelike Curve Throat
     if(ray.x>=.5 && uCtcBlend>.004 && uSpin>.08 && transmission>.01) {
-        // Foreshortened equatorial Kerr Ring Singularity of radius proportional to spin a/M
-        float ringScale=2.85*uSpin;
-        float tiltAspect=mix(.30,.96,se);
+        float ringScale=2.68*uSpin;
+        float tiltAspect=mix(.30,.94,se);
         vec2 rUv=vec2(kerrPos.x,kerrPos.y/max(.22,tiltAspect));
         float rho=length(rUv);
         float thetaRing=atan(rUv.y,rUv.x);
 
-        // Glowing Ring Singularity caustic (collapses to 0 if uSpin -> 0!)
-        float ringCore=exp(-pow((rho-ringScale)/.085,2.))*1.35;
-        float ringHalo=exp(-pow((rho-ringScale)/.34,2.))*.36;
-        vec3 ringCol=mix(vec3(1.,.76,.42),vec3(.62,.84,1.),.5+.5*sin(thetaRing*2.-uProperPhase*2.2));
+        float phaseRate=uProperPhase*(2.4+uBoost*3.6);
+        float ringCore=exp(-pow((rho-ringScale)/.072,2.))*(1.15+.45*uBoost);
+        float ringHalo=exp(-pow((rho-ringScale)/.28,2.))*(.28+.16*uBoost);
+        vec3 ringCol=mix(vec3(1.,.78,.46),vec3(.52,.86,1.),.5+.5*sin(thetaRing*2.-phaseRate));
 
-        // 3-strand retrograde helical Closed Timelike Curve (CTC) worldlines winding into r < 0
-        float inThroat=smoothstep(CRIT*.96,ringScale*.35,rawImpact);
+        float inThroat=smoothstep(CRIT*.96,ringScale*.30,rawImpact);
         float logRho=log(max(.14,rho));
-        float helixPhase=thetaRing*3.+logRho*5.4+uProperPhase*3.2;
-        float ctcRibbon=pow(max(0.,cos(helixPhase)),8.)*exp(-pow((rho-ringScale*.68)/(ringScale*.62+.12),2.));
-        float ctcSub=pow(max(0.,cos(thetaRing*5.-logRho*7.2+uProperPhase*4.4)),10.)*.55;
-        vec3 ctcCol=mix(vec3(.28,.86,1.),vec3(.88,.68,1.),.5+.5*sin(logRho*3.-uProperPhase));
+        float helixPhase=thetaRing*3.+logRho*5.4+phaseRate*1.25;
+        float ctcRibbon=pow(max(0.,cos(helixPhase)),8.)*exp(-pow((rho-ringScale*.68)/(ringScale*.60+.12),2.));
+        float ctcSub=pow(max(0.,cos(thetaRing*5.-logRho*7.0+phaseRate*1.7)),10.)*.48;
+        vec3 ctcCol=mix(vec3(.30,.86,1.),vec3(.88,.68,1.),.5+.5*sin(logRho*3.-phaseRate*.4));
 
-        // Carter negative-r antigravity sheet starfield visible INSIDE the ring aperture (rho < ringScale)
-        float portalMask=smoothstep(ringScale+.08,max(.02,ringScale-.28),rho);
+        float portalMask=smoothstep(ringScale+.08,max(.02,ringScale-.26),rho);
         vec3 throatDir=normalize(vec3(rUv*.26,-1.));
-        throatDir.xz=mat2(cos(-uYaw+uProperPhase*.18),sin(-uYaw+uProperPhase*.18),
-                         -sin(-uYaw+uProperPhase*.18),cos(-uYaw+uProperPhase*.18))*throatDir.xz;
-        vec3 sheetStars=deepSky(throatDir,unit/22.)*3.4*portalMask;
+        throatDir.xz=mat2(cos(-uYaw+phaseRate*.06),sin(-uYaw+phaseRate*.06),
+                         -sin(-uYaw+phaseRate*.06),cos(-uYaw+phaseRate*.06))*throatDir.xz;
+        vec3 sheetStars=deepSky(throatDir,unit/22.)*3.0*portalMask;
 
-        vec3 interiorTotal=(ringCol*(ringCore+ringHalo) + ctcCol*(ctcRibbon*.95+ctcSub*.42)*inThroat + sheetStars)*uCtcBlend;
+        vec3 interiorTotal=(ringCol*(ringCore+ringHalo) + ctcCol*(ctcRibbon*(.88+.35*uBoost)+ctcSub*.38)*inThroat + sheetStars)*uCtcBlend;
         background+=interiorTotal*transmission;
     }
 
@@ -372,179 +362,73 @@ void main(){
 `
 
 const MIN_ZOOM = 0.65
-const MAX_ZOOM = 2.6
+const MAX_ZOOM = 2.4
 const INITIAL_ELEVATION = 0.135
-const DEFAULT_KERR_SPIN = 0.94
+
+// 4 Guided Narrative Acts (0 = Original Pristine Black Hole -> 1 = Kerr Spin -> 2 = Dual Horizons -> 3 = CTC Time Reversal)
+const ACT_TARGETS = [
+  { spin: 0.0, cauchy: 0.0, ctc: 0.0, elevation: INITIAL_ELEVATION, zoom: 1.0, rate: 1.0 },
+  { spin: 0.988, cauchy: 0.0, ctc: 0.0, elevation: 0.16, zoom: 1.04, rate: 1.85 },
+  { spin: 0.992, cauchy: 1.0, ctc: 0.08, elevation: 0.21, zoom: 1.15, rate: 6.2 },
+  { spin: 0.994, cauchy: 0.45, ctc: 1.0, elevation: 0.34, zoom: 1.24, rate: -2.6 },
+]
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
-const cbrt = (x) => (x < 0 ? -Math.pow(-x, 1 / 3) : Math.pow(x, 1 / 3))
 
-/**
- * Exact Kerr–Carter Relativistic Geodesic & Closed-Timelike-Curve (CTC) Solver
- * Geometric units G = c = M = 1, dimensionless spin a_* = a/M in [0, 0.998].
- *
- * Maps normalized plunge coordinate depth u in [0, 1] continuously across:
- *   u = 0.00        -> r = +9.50 M  (Asymptotic Exterior Orbit)
- *   u = 0.36        -> r = +2.00 M  (Equatorial Ergosphere Static Limit)
- *   u = 0.50        -> r = r_+      (Outer Event Horizon: 1 + sqrt(1 - a²))
- *   u = 0.68        -> r = r_-      (Inner Cauchy Horizon: 1 - sqrt(1 - a²))
- *   u = 0.80        -> r = 0.00 M   (Kerr Ring Singularity Equatorial Disk)
- *   u = 0.80..1.00  -> r in (-r_CTC, 0) (Carter Time-Machine Negative-r Sheet: g_φφ < 0 => dt/dτ < 0!)
- */
-function solveKerrCtcPhysics(depthU, spinA, retroLambda = -2.4) {
-  const a = clamp(spinA, 0, 0.998)
-  const u = clamp(depthU, 0, 1)
-  const rootDisc = Math.sqrt(Math.max(0, 1 - a * a))
-  const rPlus = 1 + rootDisc
-  const rMinus = 1 - rootDisc
-
-  // Exact Cardano root of r³ + a²r + 2a² = 0 -> critical boundary r_CTC where g_φφ flips < 0
-  const a2 = a * a
-  const cardanoDisc = Math.sqrt(a2 * a2 + (a2 * a2 * a2) / 27)
-  const rCtcMax = a > 1e-4 ? cbrt(a2 + cardanoDisc) + cbrt(a2 - cardanoDisc) : 0
-
-  // Piecewise smooth radial trajectory r(u) adapted to current horizons r_+ and r_-
-  let r
-  if (u <= 0.36) {
-    const t = u / 0.36
-    r = 9.5 + (2.05 - 9.5) * t
-  } else if (u <= 0.5) {
-    const t = (u - 0.36) / 0.14
-    r = 2.05 + (rPlus - 2.05) * t
-  } else if (u <= 0.68) {
-    const t = (u - 0.5) / 0.18
-    r = rPlus + (rMinus - rPlus) * t
-  } else if (u <= 0.8) {
-    const t = (u - 0.68) / 0.12
-    r = rMinus * (1 - t)
-  } else {
-    const t = (u - 0.8) / 0.2
-    const targetNegR = a > 0.08 ? -Math.max(0.28, rCtcMax * 0.72) : -0.15
-    r = targetNegR * t
-  }
-
-  const delta = r * r - 2 * r + a2
-  const sigma = Math.max(0.08, r * r + 0.03 * a2)
-  const rSafe = r >= 0 ? Math.max(0.14, r) : Math.min(-0.14, r)
-  const gPhiPhi = r * r + a2 + (2 * a2) / rSafe
-  const gtt = -(1 - (2 * r) / sigma)
-
-  // Exact Boyer–Lindquist geodesic time rate (Kerr–Schild regularized across Δ -> 0)
-  const E = 1.04
-  const Lz = retroLambda * a
-  const regDelta = (delta >= 0 ? 1 : -1) * Math.sqrt(delta * delta + 0.085)
-  const blRate =
-    (((r * r + a2) * (E * (r * r + a2) - a * Lz)) / regDelta - a * (a * E - Lz)) / sigma
-
-  let dtDtau
-  let zoneKey
-  let ctcActive = false
-
-  if (r > 2.02) {
-    zoneKey = 'exterior'
-    dtDtau = clamp(blRate, 1.0, 6.5)
-  } else if (r > rPlus) {
-    zoneKey = 'ergosphere'
-    dtDtau = clamp(blRate, 1.6, 14.8)
-  } else if (r > rMinus) {
-    zoneKey = 'interior'
-    // Inside r_- < r < r_+, Δ < 0 swaps radial & temporal metric signatures
-    const frac = (rPlus - r) / Math.max(0.04, rPlus - rMinus)
-    dtDtau = clamp(6.4 * (1 - 1.55 * frac), -2.4, 8.5)
-  } else if (r >= -0.02) {
-    zoneKey = 'cauchy'
-    dtDtau = a > 0.12 ? -0.85 - 1.2 * a : 0.4
-  } else if (a > 0.12 && gPhiPhi < 0) {
-    // Genuine Brandon Carter (1968) Closed Timelike Curve regime: g_φφ < 0!
-    zoneKey = 'ctc'
-    ctcActive = true
-    const ctcDepth = Math.min(2.4, Math.abs(gPhiPhi))
-    const retroBoost = 0.65 + 0.35 * Math.abs(retroLambda)
-    dtDtau = -clamp((1.45 + 1.38 * ctcDepth) * retroBoost, 1.2, 5.8)
-  } else {
-    // Schwarzschild (a -> 0): ring throat closes (r_CTC = 0), singularity blocks CTC!
-    zoneKey = 'blocked'
-    dtDtau = 0
-  }
-
-  const cauchyBlend = clamp(1 - Math.abs(u - 0.66) / 0.24, 0, 1) * (u > 0.42 ? 1 : 0)
-  const ctcBlend =
-    a > 0.08 ? clamp((u - 0.72) / 0.2, 0, 1) * clamp(a / 0.35, 0, 1) : 0
-
-  return {
-    r,
-    rPlus,
-    rMinus,
-    rCtcMax,
-    delta,
-    gPhiPhi,
-    gtt,
-    dtDtau,
-    zoneKey,
-    ctcActive,
-    cauchyBlend,
-    ctcBlend,
-  }
-}
-
-function formatClock(sec, showSign = false) {
+function formatSignedClock(sec) {
   const neg = sec < -0.005
   const abs = Math.abs(sec)
   const mins = Math.floor(abs / 60)
   const rem = abs - mins * 60
   const mm = String(mins).padStart(2, '0')
   const ss = rem.toFixed(1).padStart(4, '0')
-  if (neg) return `-${mm}:${ss}s`
-  return `${showSign ? '+' : ''}${mm}:${ss}s`
+  return `${neg ? '-' : '+'}${mm}:${ss}s`
 }
 
 export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
   const stageRef = useRef(null)
   const canvasRef = useRef(null)
-  const diagramCanvasRef = useRef(null)
   const controlsRef = useRef(null)
   const pausedPropRef = useRef(paused)
   pausedPropRef.current = paused
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [formulaOpen, setFormulaOpen] = useState(false)
-  const formulaOpenRef = useRef(false)
-  formulaOpenRef.current = formulaOpen
-
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [canFullscreen, setCanFullscreen] = useState(false)
   const [captureStatus, setCaptureStatus] = useState('')
   const [capturing, setCapturing] = useState(false)
 
-  // High-frequency clock DOM refs so 60fps time readouts NEVER re-render React!
-  const properClockElRef = useRef(null)
-  const coordClockElRef = useRef(null)
-  const dtRateElRef = useRef(null)
-  const radiusReadoutElRef = useRef(null)
-  const gPhiPhiElRef = useRef(null)
+  // Progressive poetic guided experience state:
+  // Enters on the 100% original pristine black hole; after 1.15s the poetic prompt fades in smoothly.
+  const [promptRevealed, setPromptRevealed] = useState(false)
+  const [guideVisible, setGuideVisible] = useState(true)
+  const [actIndex, setActIndex] = useState(0)
+  const [rewindingBoost, setRewindingBoost] = useState(false)
 
-  const [hudState, setHudState] = useState(() => {
-    const initPhys = solveKerrCtcPhysics(0, DEFAULT_KERR_SPIN)
-    return {
-      angleDeg: ((INITIAL_ELEVATION * 180) / Math.PI).toFixed(1),
-      mag: '1.00',
-      animated: true,
-      cruise: false,
-      ctcDiveActive: false,
-      exposure: 0,
-      glow: 0.58,
-      speed: 1,
-      quality: 'auto',
-      spin: DEFAULT_KERR_SPIN,
-      depthU: 0,
-      retroL: -2.4,
-      zoneKey: initPhys.zoneKey,
-      ctcActive: false,
-      rCtcMax: initPhys.rCtcMax,
-      atMinZoom: false,
-      atMaxZoom: false,
-    }
+  // Direct 60fps DOM refs for zero-overhead live readouts inside the story card
+  const properClockRef = useRef(null)
+  const cosmosClockRef = useRef(null)
+  const loopCountRef = useRef(null)
+  const liveStatRef = useRef(null)
+
+  const [hudState, setHudState] = useState({
+    angleDeg: ((INITIAL_ELEVATION * 180) / Math.PI).toFixed(1),
+    mag: '1.00',
+    animated: true,
+    cruise: false,
+    exposure: 0,
+    glow: 0.55,
+    speed: 1,
+    quality: 'auto',
+    atMinZoom: false,
+    atMaxZoom: false,
   })
+
+  // Gentle 1.15s quiet contemplation on the original pristine black hole before the poetic prompt appears
+  useEffect(() => {
+    const t = window.setTimeout(() => setPromptRevealed(true), 1150)
+    return () => window.clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -563,17 +447,27 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     let zoom = 1
     const camera = { yaw: 0, elevation: INITIAL_ELEVATION, zoom: 1 }
 
-    let spin = DEFAULT_KERR_SPIN
-    let targetSpin = DEFAULT_KERR_SPIN
-    let depthU = 0
-    let targetDepthU = 0
-    let retroL = -2.4
-    let ctcDiveActive = false
+    // Starts at 100% original pristine Schwarzschild black hole (spin=0, cauchy=0, ctc=0)!
+    let currentAct = 0
+    let spin = 0
+    let targetSpin = 0
+    let cauchyBlend = 0
+    let targetCauchy = 0
+    let ctcBlend = 0
+    let targetCtc = 0
+    let timeRate = 1.0
+    let targetRate = 1.0
+    let boostHold = false
+    let boostSmooth = 0
+
+    let properClockSec = 0
+    let cosmosClockSec = 0
+    let ctcOrbits = 0
 
     let cruise = false
     let cruiseTime = 0
     let exposure = 0
-    let glow = 0.58
+    let glow = 0.55
     let speed = 1
     let quality = 'auto'
     let isCapturing = false
@@ -582,13 +476,8 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     let drawing = false
     let raf = 0
     let lastTime = null
-
     let sceneTime = 0
-    let properClockSec = 0
-    let coordClockSec = 0
-    let lastZoneKey = 'exterior'
-    let lastHudSyncAt = 0
-
+    let properPhase = 0
     let adaptiveScale = 1
     let slowFrames = 0
     let fastFrames = 0
@@ -601,165 +490,56 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     let bloom = null
 
     const syncHud = () => {
-      const phys = solveKerrCtcPhysics(depthU, spin, retroL)
-      lastZoneKey = phys.zoneKey
       setHudState({
         angleDeg: ((elevation * 180) / Math.PI).toFixed(1),
         mag: zoom.toFixed(2),
         animated,
         cruise,
-        ctcDiveActive,
         exposure,
         glow,
         speed,
         quality,
-        spin: Number(spin.toFixed(3)),
-        depthU: Number(depthU.toFixed(3)),
-        retroL: Number(retroL.toFixed(2)),
-        zoneKey: phys.zoneKey,
-        ctcActive: phys.ctcActive,
-        rCtcMax: phys.rCtcMax,
         atMinZoom: zoom <= MIN_ZOOM + 1e-4,
         atMaxZoom: zoom >= MAX_ZOOM - 1e-4,
       })
     }
 
-    const drawLightConeDiagram = (phys, phaseSec) => {
-      const dCanvas = diagramCanvasRef.current
-      if (!dCanvas || !formulaOpenRef.current) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const lw = 284
-      const lh = 132
-      if (dCanvas.width !== Math.round(lw * dpr) || dCanvas.height !== Math.round(lh * dpr)) {
-        dCanvas.width = Math.round(lw * dpr)
-        dCanvas.height = Math.round(lh * dpr)
+    const scheduleFrame = () => {
+      if (drawing && !raf && !document.hidden && !pausedPropRef.current) {
+        raf = window.requestAnimationFrame(render)
       }
-      const ctx = dCanvas.getContext('2d')
-      if (!ctx) return
-      ctx.save()
-      ctx.scale(dpr, dpr)
-      ctx.clearRect(0, 0, lw, lh)
+    }
 
-      // Coordinate map: r in [-2.0M .. +5.5M] -> x in [18 .. lw-14]
-      const rToX = (rv) => 18 + ((rv + 2.0) / 7.5) * (lw - 32)
-      const midY = lh * 0.56
-
-      // 1. Shaded Carter CTC Time-Reversal Zone: r in (-r_CTC, 0)
-      if (phys.rCtcMax > 0.03) {
-        const xLeft = rToX(-phys.rCtcMax)
-        const xZero = rToX(0)
-        const ctcGrad = ctx.createLinearGradient(xLeft, 0, xZero, 0)
-        ctcGrad.addColorStop(0, 'rgba(96, 195, 255, 0.06)')
-        ctcGrad.addColorStop(0.55, 'rgba(138, 180, 248, 0.22)')
-        ctcGrad.addColorStop(1, 'rgba(196, 148, 255, 0.28)')
-        ctx.fillStyle = ctcGrad
-        ctx.fillRect(xLeft, 12, Math.max(2, xZero - xLeft), lh - 28)
+    const applyAct = (nextAct) => {
+      const idx = clamp(nextAct, 0, ACT_TARGETS.length - 1)
+      const prevAct = currentAct
+      currentAct = idx
+      const spec = ACT_TARGETS[idx]
+      targetSpin = spec.spin
+      targetCauchy = spec.cauchy
+      targetCtc = spec.ctc
+      targetRate = spec.rate
+      elevation = spec.elevation
+      zoom = spec.zoom
+      if (idx !== 3) {
+        boostHold = false
+        setRewindingBoost(false)
       }
-
-      // 2. Horizontal r-axis & vertical horizon markers (r=0, r_-, r_+)
-      ctx.strokeStyle = 'rgba(241, 224, 204, 0.16)'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(12, midY)
-      ctx.lineTo(lw - 10, midY)
-      ctx.stroke()
-
-      const drawHorizonLine = (rv, label, col, dashed = true) => {
-        const x = rToX(rv)
-        ctx.save()
-        ctx.strokeStyle = col
-        ctx.lineWidth = 1
-        if (dashed) ctx.setLineDash([3, 3])
-        ctx.beginPath()
-        ctx.moveTo(x, 14)
-        ctx.lineTo(x, lh - 18)
-        ctx.stroke()
-        ctx.fillStyle = col
-        ctx.font = '10px ui-monospace, Consolas, monospace'
-        ctx.fillText(label, x - 6, lh - 5)
-        ctx.restore()
+      if (idx === 0) {
+        properClockSec = 0
+        cosmosClockSec = 0
+        ctcOrbits = 0
       }
-
-      if (phys.rCtcMax > 0.08) {
-        drawHorizonLine(-phys.rCtcMax, '-r_c', 'rgba(125, 211, 252, 0.72)')
+      if (idx === 3 && prevAct !== 3) {
+        window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: true } }))
+      } else if (idx === 0 && prevAct === 3) {
+        window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: false } }))
       }
-      drawHorizonLine(0, 'r=0', 'rgba(229, 201, 155, 0.92)', false)
-      if (spin > 0.05) {
-        drawHorizonLine(phys.rMinus, 'r₋', 'rgba(165, 180, 252, 0.68)')
-      }
-      drawHorizonLine(phys.rPlus, 'r₊', 'rgba(237, 181, 123, 0.82)')
-
-      // 3. Relativistic Light Cones tilting inward across r_+ and tipping into -t inside CTC!
-      const sampleRs = [4.4, 2.5, (phys.rPlus + phys.rMinus) * 0.5, -0.65]
-      sampleRs.forEach((sr) => {
-        if (sr < 0 && phys.rCtcMax < 0.15) return
-        const cx = rToX(sr)
-        const cy = midY - 18
-        // Light-cone tilt angle: 0 upright at infinity -> -52 deg inside horizon -> -118 deg (pointing into past -t!) in CTC
-        const tilt =
-          sr > phys.rPlus
-            ? -0.45 * Math.pow(phys.rPlus / Math.max(sr, 0.5), 1.4)
-            : sr > 0
-              ? -0.92
-              : -2.05
-        const spread = 0.42
-        const len = 15
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.fillStyle = sr < 0 ? 'rgba(125, 211, 252, 0.22)' : 'rgba(237, 181, 123, 0.16)'
-        ctx.strokeStyle = sr < 0 ? 'rgba(125, 211, 252, 0.82)' : 'rgba(237, 181, 123, 0.68)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(Math.sin(tilt - spread) * len, -Math.cos(tilt - spread) * len)
-        ctx.lineTo(Math.sin(tilt + spread) * len, -Math.cos(tilt + spread) * len)
-        ctx.closePath()
-        ctx.fill()
-        ctx.stroke()
-        ctx.restore()
-      })
-
-      // 4. Closed Timelike Curve (CTC) helical loop inside (-r_CTC, 0)
-      if (phys.rCtcMax > 0.15) {
-        const loopCx = rToX(-phys.rCtcMax * 0.52)
-        const loopRx = Math.max(9, (rToX(0) - rToX(-phys.rCtcMax)) * 0.38)
-        const loopRy = 24
-        ctx.save()
-        ctx.strokeStyle = phys.ctcActive
-          ? 'rgba(125, 228, 255, 0.95)'
-          : 'rgba(148, 197, 255, 0.45)'
-        ctx.lineWidth = phys.ctcActive ? 1.6 : 1.1
-        ctx.beginPath()
-        ctx.ellipse(loopCx, midY, loopRx, loopRy, 0, 0, Math.PI * 2)
-        ctx.stroke()
-
-        // Animated chronal worldline bead orbiting backward in coordinate time t!
-        const beadAng = -phaseSec * 2.4
-        const bx = loopCx + Math.cos(beadAng) * loopRx
-        const by = midY + Math.sin(beadAng) * loopRy
-        ctx.fillStyle = '#99f6e4'
-        ctx.beginPath()
-        ctx.arc(bx, by, 2.8, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.restore()
-      }
-
-      // 5. Current Observer Marker on r-axis
-      const obsX = rToX(clamp(phys.r, -1.85, 5.3))
-      ctx.fillStyle = phys.ctcActive ? '#7dd3fc' : '#f5cf96'
-      ctx.shadowColor = phys.ctcActive ? '#38bdf8' : '#edb57b'
-      ctx.shadowBlur = 10
-      ctx.beginPath()
-      ctx.arc(obsX, midY, 4.2, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.shadowBlur = 0
-
-      ctx.fillStyle = 'rgba(241, 234, 224, 0.66)'
-      ctx.font = '9.5px ui-monospace, Consolas, monospace'
-      ctx.fillText('↑ +t 未来', 14, 14)
-      ctx.fillText('↓ -t 过去(逆流)', 14, lh - 20)
-
-      ctx.restore()
+      animated = true
+      lastTime = null
+      setActIndex(idx)
+      syncHud()
+      scheduleFrame()
     }
 
     const createBloom = (ctx, link) => {
@@ -856,7 +636,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           ctx.bindTexture(ctx.TEXTURE_2D, null)
           ctx.bindFramebuffer(ctx.FRAMEBUFFER, scene.framebuffer)
         },
-        finish(ev = 0, bloomStrength = 0.58) {
+        finish(ev = 0, bloomStrength = 0.55) {
           ctx.useProgram(filter)
           let previous = scene
           for (const level of levels) {
@@ -896,7 +676,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       }
     }
 
-    const drawScene = (rw, rh, phys) => {
+    const drawScene = (rw, rh) => {
       if (canvas.width !== rw || canvas.height !== rh) {
         canvas.width = rw
         canvas.height = rh
@@ -906,17 +686,18 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       gl.viewport(0, 0, rw, rh)
       gl.uniform2f(locations.uResolution, rw, rh)
       gl.uniform1f(locations.uTime, sceneTime)
-      gl.uniform1f(locations.uProperPhase, properClockSec)
+      gl.uniform1f(locations.uProperPhase, properPhase)
       gl.uniform1f(locations.uYaw, camera.yaw)
       gl.uniform1f(locations.uElevation, camera.elevation)
       gl.uniform1f(locations.uZoom, camera.zoom)
       gl.uniform1f(locations.uDetail, software && animated && !isCapturing ? 0.5 : 1)
       gl.uniform1f(locations.uSpin, spin)
-      gl.uniform1f(locations.uCauchyBlend, phys.cauchyBlend)
-      gl.uniform1f(locations.uCtcBlend, phys.ctcBlend)
+      gl.uniform1f(locations.uCauchyBlend, cauchyBlend)
+      gl.uniform1f(locations.uCtcBlend, ctcBlend)
+      gl.uniform1f(locations.uBoost, boostSmooth)
       gl.uniform1i(locations.uEncoded, bloom.encoded ? 1 : 0)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      bloom.finish(exposure, glow + phys.ctcBlend * 0.18)
+      bloom.finish(exposure, glow + ctcBlend * 0.08 + boostSmooth * 0.1)
     }
 
     const saveFrame = async () => {
@@ -931,14 +712,13 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         )
         const width = Math.round(ratio >= 1 ? limit : limit * ratio)
         const height = Math.round(ratio >= 1 ? limit / ratio : limit)
-        const phys = solveKerrCtcPhysics(depthU, spin, retroL)
-        drawScene(width, height, phys)
+        drawScene(width, height)
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
         if (!blob) throw new Error('Image encoding failed')
         const url = URL.createObjectURL(blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = `kerr-ctc-${width}x${height}.png`
+        anchor.download = `black-hole-${width}x${height}.png`
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 10000)
         setCaptureStatus(`已保存 ${width} × ${height}`)
@@ -952,13 +732,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       }
     }
 
-    const scheduleFrame = () => {
-      if (drawing && !raf && !document.hidden && !pausedPropRef.current) {
-        raf = window.requestAnimationFrame(render)
-      }
-    }
-
-    const render = (timestamp) => {
+    function render(timestamp) {
       raf = 0
       if (!drawing || document.hidden || !gl || pausedPropRef.current) return
       const delta = lastTime === null ? 0 : (timestamp - lastTime) / 1000
@@ -971,40 +745,46 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         elevation = INITIAL_ELEVATION + 0.35 * (1 - Math.cos(cruiseTime * 0.045))
       }
 
-      // Smoothly interpolate spin & radial plunge coordinate along the Kerr geodesic
-      const paramEase = 1 - Math.exp(-stepTime * (ctcDiveActive ? 1.55 : 6.5))
-      spin += (targetSpin - spin) * paramEase
-      depthU += (targetDepthU - depthU) * paramEase
-      if (Math.abs(targetSpin - spin) < 0.0004) spin = targetSpin
-      if (Math.abs(targetDepthU - depthU) < 0.0004) depthU = targetDepthU
+      // Smooth cinematic transition between Acts 0 -> 1 -> 2 -> 3
+      const actEase = 1 - Math.exp(-stepTime * 1.9)
+      spin += (targetSpin - spin) * actEase
+      cauchyBlend += (targetCauchy - cauchyBlend) * actEase
+      ctcBlend += (targetCtc - ctcBlend) * actEase
+      boostSmooth += ((boostHold && currentAct === 3 ? 1 : 0) - boostSmooth) * (1 - Math.exp(-stepTime * 5.2))
 
-      // Subtle cinematic zoom & inclination framing when diving into the Kerr Ring Throat
-      const phys = solveKerrCtcPhysics(depthU, spin, retroL)
-      const diveZoomBoost = 1 + phys.ctcBlend * 0.28 + phys.cauchyBlend * 0.08
+      const effectiveTargetRate =
+        currentAct === 3 ? targetRate - boostSmooth * 9.8 : targetRate
+      timeRate += (effectiveTargetRate - timeRate) * (1 - Math.exp(-stepTime * 3.0))
 
-      const camEase = 1 - Math.exp(-stepTime * 12)
-      camera.yaw += (yaw + (phys.ctcActive ? -stepTime * 0.22 : 0) - camera.yaw) * camEase
-      if (phys.ctcActive && animated) {
-        yaw -= stepTime * 0.14 * speed
+      if (currentAct === 3 && animated) {
+        yaw -= stepTime * (0.09 + boostSmooth * 0.42) * speed
       }
-      camera.elevation += (elevation - camera.elevation) * camEase
-      camera.zoom += (clamp(zoom * diveZoomBoost, MIN_ZOOM, MAX_ZOOM) - camera.zoom) * camEase
+
+      const easing = 1 - Math.exp(-stepTime * 6.5)
+      camera.yaw += (yaw - camera.yaw) * easing
+      camera.elevation += (elevation - camera.elevation) * easing
+      camera.zoom += (zoom + boostSmooth * 0.1 - camera.zoom) * easing
 
       const moving =
         Math.abs(camera.yaw - yaw) +
           Math.abs(camera.elevation - elevation) +
-          Math.abs(targetDepthU - depthU) +
-          Math.abs(targetSpin - spin) >
+          Math.abs(camera.zoom - zoom) +
+          Math.abs(targetSpin - spin) +
+          Math.abs(targetCtc - ctcBlend) >
         0.0002
 
       if (animated && delta > 0) {
         const dTau = Math.min(delta, 0.2) * speed
-        properClockSec += dTau
-        // Coordinate time t evolves strictly by Kerr geodesic equation dt = (dt/dτ) * dτ!
-        // When g_φφ < 0 inside the Carter CTC sheet, dt/dτ < 0 -> sceneTime & coordClockSec RUN BACKWARD!
-        const dtSim = dTau * clamp(phys.dtDtau, -6.0, 6.5)
-        coordClockSec += dTau * phys.dtDtau
-        sceneTime += dtSim
+        properPhase += dTau
+        if (currentAct >= 1) {
+          properClockSec += dTau
+          cosmosClockSec += dTau * timeRate
+          if (currentAct === 3) {
+            ctcOrbits += dTau * (0.45 + boostSmooth * 1.95)
+          }
+        }
+        // Plasma & spacetime flow strictly follows dt = (dt/dτ) * dτ!
+        sceneTime += dTau * clamp(timeRate, -11.5, 6.5)
 
         slowFrames = delta > 0.047 ? slowFrames + 1 : 0
         fastFrames = delta < 0.022 ? fastFrames + 1 : 0
@@ -1018,29 +798,24 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         }
       }
 
-      // Direct 60fps DOM text updates for relativistic dual clocks & metric invariants (0 React overhead!)
-      if (properClockElRef.current) {
-        properClockElRef.current.textContent = formatClock(properClockSec, true)
+      // Direct 60fps DOM updates inside the story card (0 React re-renders!)
+      if (properClockRef.current) {
+        properClockRef.current.textContent = formatSignedClock(properClockSec)
       }
-      if (coordClockElRef.current) {
-        coordClockElRef.current.textContent = formatClock(coordClockSec, true)
+      if (cosmosClockRef.current) {
+        cosmosClockRef.current.textContent = formatSignedClock(cosmosClockSec)
       }
-      if (dtRateElRef.current) {
-        const rateStr = `${phys.dtDtau >= 0 ? '+' : ''}${phys.dtDtau.toFixed(2)}×${phys.ctcActive ? ' ↺' : ''}`
-        dtRateElRef.current.textContent = rateStr
+      if (loopCountRef.current) {
+        loopCountRef.current.textContent = `${ctcOrbits.toFixed(1)}`
       }
-      if (radiusReadoutElRef.current) {
-        radiusReadoutElRef.current.textContent = `${phys.r >= 0 ? '+' : ''}${phys.r.toFixed(2)} M`
-      }
-      if (gPhiPhiElRef.current) {
-        gPhiPhiElRef.current.textContent = `${phys.gPhiPhi >= 0 ? '+' : ''}${phys.gPhiPhi.toFixed(2)}`
-      }
-
-      drawLightConeDiagram(phys, properClockSec)
-
-      if (phys.zoneKey !== lastZoneKey || (moving && timestamp - lastHudSyncAt > 120)) {
-        lastHudSyncAt = timestamp
-        syncHud()
+      if (liveStatRef.current) {
+        if (currentAct === 1) {
+          liveStatRef.current.textContent = `a/M = ${spin.toFixed(3)}`
+        } else if (currentAct === 2) {
+          liveStatRef.current.textContent = `dt/dτ = +${Math.max(1, timeRate).toFixed(1)}×`
+        } else if (currentAct === 3) {
+          liveStatRef.current.textContent = `dt/dτ = ${timeRate.toFixed(1)}× ↺`
+        }
       }
 
       const width = Math.max(1, canvas.clientWidth || window.innerWidth)
@@ -1066,16 +841,13 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       const rh = Math.max(1, Math.round(height * scale))
 
       try {
-        drawScene(rw, rh, phys)
+        drawScene(rw, rh)
       } catch (error) {
         console.warn('Black hole render failed:', error)
         return
       }
 
-      if (cruise && timestamp - lastHudSyncAt > 200) {
-        lastHudSyncAt = timestamp
-        syncHud()
-      }
+      if (cruise) syncHud()
       if (pendingCapture) {
         pendingCapture = false
         saveFrame()
@@ -1153,6 +925,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           'uSpin',
           'uCauchyBlend',
           'uCtcBlend',
+          'uBoost',
           'uEncoded',
         ].forEach((name) => {
           locations[name] = gl.getUniformLocation(program, name)
@@ -1195,16 +968,8 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
 
     const reset = () => {
       stopCruise()
-      ctcDiveActive = false
-      targetDepthU = 0
-      targetSpin = DEFAULT_KERR_SPIN
-      properClockSec = 0
-      coordClockSec = 0
       yaw = Math.round(camera.yaw / (2 * Math.PI)) * 2 * Math.PI
-      elevation = INITIAL_ELEVATION
-      zoom = 1
-      syncHud()
-      scheduleFrame()
+      applyAct(0)
     }
 
     const toggleMotion = () => {
@@ -1216,56 +981,24 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       scheduleFrame()
     }
 
-    const toggleCtcTimeReversal = () => {
-      ctcDiveActive = !ctcDiveActive
-      animated = true
-      lastTime = null
-      if (ctcDiveActive) {
-        // Spin up to near-extremal Kerr (a/M = 0.992) so ring singularity throat opens wide,
-        // and plunge smoothly into the Carter negative-r CTC sheet (u = 0.94, g_φφ < 0)!
-        if (targetSpin < 0.88) {
-          targetSpin = 0.992
-        } else {
-          targetSpin = Math.max(targetSpin, 0.985)
-        }
-        targetDepthU = 0.94
-        if (elevation < 0.24) {
-          elevation = 0.34
-        }
-      } else {
-        targetDepthU = 0
-      }
-      window.dispatchEvent(
-        new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: ctcDiveActive } }),
-      )
-      syncHud()
-      scheduleFrame()
-    }
-
     controlsRef.current = {
+      goToAct: (idx) => applyAct(idx),
+      nextAct: () => applyAct(currentAct < 3 ? currentAct + 1 : 0),
+      setRewindBoost: (active) => {
+        if (currentAct !== 3) return
+        boostHold = Boolean(active)
+        setRewindingBoost(boostHold)
+        if (boostHold) {
+          animated = true
+          lastTime = null
+          window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: true } }))
+        }
+        scheduleFrame()
+      },
       zoomIn: () => setZoom(zoom * 1.18),
       zoomOut: () => setZoom(zoom / 1.18),
       reset,
       toggleMotion,
-      toggleCtcTimeReversal,
-      setDepthU: (val) => {
-        ctcDiveActive = val >= 0.82
-        targetDepthU = clamp(val, 0, 1)
-        depthU = targetDepthU
-        syncHud()
-        scheduleFrame()
-      },
-      setSpin: (val) => {
-        targetSpin = clamp(val, 0, 0.998)
-        spin = targetSpin
-        syncHud()
-        scheduleFrame()
-      },
-      setRetroL: (val) => {
-        retroL = clamp(val, -4.5, -0.5)
-        syncHud()
-        scheduleFrame()
-      },
       toggleCruise: () => {
         cruise = !cruise
         cruiseTime = Math.acos(clamp(1 - (elevation - INITIAL_ELEVATION) / 0.35, -1, 1)) / 0.045
@@ -1358,7 +1091,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         setSettingsOpen(false)
-        setFormulaOpen(false)
         return
       }
       if (!drawing || event.ctrlKey || event.altKey || event.metaKey) return
@@ -1382,12 +1114,12 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         case '-':
           setZoom(zoom / 1.1)
           break
-        case 't':
-        case 'T':
-          toggleCtcTimeReversal()
-          break
         case ' ':
-          if (!event.repeat) toggleMotion()
+          if (currentAct === 3) {
+            if (!event.repeat) controlsRef.current?.setRewindBoost(true)
+          } else if (!event.repeat) {
+            toggleMotion()
+          }
           break
         case 'r':
         case 'R':
@@ -1397,6 +1129,12 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           return
       }
       event.preventDefault()
+    }
+
+    const onKeyUp = (event) => {
+      if (event.key === ' ' && currentAct === 3) {
+        controlsRef.current?.setRewindBoost(false)
+      }
     }
 
     const onVisibility = () => {
@@ -1418,6 +1156,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     canvas.addEventListener('pointercancel', clearFinger)
     canvas.addEventListener('lostpointercapture', clearFinger)
     window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
 
@@ -1433,6 +1172,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       canvas.removeEventListener('pointercancel', clearFinger)
       canvas.removeEventListener('lostpointercapture', clearFinger)
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
       if (gl) {
@@ -1453,64 +1193,68 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
   }
 
   const labels = {
-    eyebrow: hudCopy?.eyebrow || '克尔黑洞 · 闭时曲线观测台',
+    eyebrow: hudCopy?.eyebrow || '黑洞观测器',
     inclination: hudCopy?.inclination || '盘面仰角',
     magnification: hudCopy?.magnification || '视图倍率',
-    properClock: hudCopy?.properClock || '飞船本征时 τ',
-    coordClock: hudCopy?.coordClock || '宇宙坐标时 Δt',
-    timeRate: hudCopy?.timeRate || '时间流速 dt/dτ',
-    spinLabel: hudCopy?.spinLabel || '黑洞自旋 a/M',
-    depthLabel: hudCopy?.depthLabel || '测地线径向深度',
-    engageCtc: hudCopy?.engageCtc || '逆转时间 · CTC',
-    exitCtc: hudCopy?.exitCtc || '返回正流时空',
-    formulaBtn: hudCopy?.formulaBtn || '逆转时间公式',
-    hintDesktop: hudCopy?.hintDesktop || '拖动环视 · 滚轮缩放 · 按 T 键逆转时间',
+    hintDesktop: hudCopy?.hintDesktop || '拖动环视 · 滚轮缩放',
     pause: hudCopy?.pause || '暂停',
     play: hudCopy?.play || '播放',
     zoomOut: hudCopy?.zoomOut || '缩小',
     zoomIn: hudCopy?.zoomIn || '放大',
     reset: hudCopy?.reset || '复位视角',
+    reopenGuide: hudCopy?.reopenGuide || '逆转时空引导',
+    freeObserve: hudCopy?.freeObserve || '自由观测',
+    replayGuide: hudCopy?.replayGuide || '重头体验',
+    properClock: hudCopy?.properClock || '你的腕表 τ',
+    cosmosClock: hudCopy?.cosmosClock || '宇宙时间 Δt',
+    loopUnit: hudCopy?.loopUnit || '逆行绕环',
+    holdRewind: hudCopy?.holdRewind || '按住加速逆转时空 ↺',
+    rewindingNow: hudCopy?.rewindingNow || '正在加速倒流宇宙时间…',
   }
 
-  const zoneMeta = {
-    exterior: {
-      title: hudCopy?.zoneExterior || '克尔外视界巡航',
-      sub: 'r > r₊ · Δ(r) > 0',
-      cls: '',
+  const storyChapters = [
+    {
+      step: hudCopy?.act0Step || 'PROLOGUE',
+      title: hudCopy?.act0Title || '如果能够逆转时空的话……',
+      body:
+        hudCopy?.act0Body ||
+        '眼前是一颗静止的史瓦西黑洞——在这里，时间只会停滞并坠向终点。但在广义相对论中，旋转黑洞留下了一道逆转时间的数学缝隙。',
+      formula: null,
+      cta: hudCopy?.act0Cta || '探寻逆转时间的公式 →',
     },
-    ergosphere: {
-      title: hudCopy?.zoneErgo || '能层参考系拖拽',
-      sub: 'r₊ < r ≤ 2M · Lense–Thirring',
-      cls: ' eh-zone-pill--critical',
+    {
+      step: hudCopy?.act1Step || '01 / 03 · 唤醒克尔自旋',
+      title: hudCopy?.act1Title || '第一步：让黑洞高速旋转',
+      body:
+        hudCopy?.act1Body ||
+        '只有当黑洞自旋 a → M 时，参考系拖拽才会压扁视界阴影，将中心毁灭一切的「点奇点」撑开成一道可穿行的中空「环奇点」。',
+      formula: 'r_CTC(a) > 0  ⇔  a = J/Mc > 0',
+      cta: hudCopy?.act1Cta || '下一步：跃入双视界 →',
     },
-    interior: {
-      title: hudCopy?.zoneInterior || '单向膜内视界区',
-      sub: 'r₋ < r < r₊ · Δ(r) < 0 时空互换',
-      cls: ' eh-zone-pill--critical',
+    {
+      step: hudCopy?.act2Step || '02 / 03 · 跨越内外视界',
+      title: hudCopy?.act2Title || '第二步：时间与空间互换角色',
+      body:
+        hudCopy?.act2Body ||
+        '跨越外视界 r₊ 与柯西内视界 r₋ 之间，度规项 Δ(r) 翻转为负——空间变成时间，外部宇宙的未来在眼前瞬间浓缩为蓝移光环。',
+      formula: 'Σ · dt/dτ = [(r²+a²)(E(r²+a²)-aL_z)] / Δ(r) - a(aE-L_z)',
+      cta: hudCopy?.act2Cta || '穿入环奇点 · 启动逆流 ↺',
     },
-    cauchy: {
-      title: hudCopy?.zoneCauchy || '柯西内视界蓝移面',
-      sub: 'r → r₋ · 环奇点喉道开启',
-      cls: ' eh-zone-pill--beyond',
+    {
+      step: hudCopy?.act3Step || '03 / 03 · 卡特闭时曲线 (Carter CTC)',
+      title: hudCopy?.act3Title || '第三步：绕环逆行，让宇宙时间倒流',
+      body:
+        hudCopy?.act3Body ||
+        '穿过环奇点进入负空间叶 r < 0，角度度规 g_φφ 翻转为负。沿着环奇点逆向盘旋：你的腕表仍在向前走，宇宙的时间却在向过去倒流。',
+      formula: 'g_φφ = r² + a² + 2Ma²/r < 0  ⇒  Δt = -2πN·η < 0',
+      cta: null,
     },
-    ctc: {
-      title: hudCopy?.zoneCtc || '卡特闭时曲线 · 时间逆转',
-      sub: 'r ∈ (-r_CTC, 0) · g_φφ < 0 · dt/dτ < 0',
-      cls: ' eh-zone-pill--beyond',
-    },
-    blocked: {
-      title: hudCopy?.zoneBlocked || '史瓦西奇点阻断 (需提高自旋 a/M)',
-      sub: 'a → 0 · r_CTC = 0 无闭时环',
-      cls: ' eh-zone-pill--critical',
-    },
-  }[hudState.zoneKey] || {
-    title: '克尔外视界巡航',
-    sub: 'r > r₊',
-    cls: '',
-  }
+  ]
+
+  const activeChapter = storyChapters[actIndex] || storyChapters[0]
 
   return (
-    <div ref={stageRef} className="eh-stage" aria-label="Event Horizon · 克尔黑洞与时间逆转观测台">
+    <div ref={stageRef} className="eh-stage" aria-label="Event Horizon · 黑洞观测器">
       <canvas ref={canvasRef} className="eh-surface" tabIndex={0} />
 
       <div className="eh-vignette" aria-hidden="true" />
@@ -1536,20 +1280,16 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         </div>
 
         <div className="eh-header-actions">
-          <button
-            type="button"
-            className="eh-pill-action-btn"
-            title={labels.formulaBtn}
-            aria-expanded={formulaOpen}
-            aria-pressed={formulaOpen}
-            onClick={() => {
-              setFormulaOpen((v) => !v)
-              setSettingsOpen(false)
-            }}
-          >
-            <span className="eh-pill-action-btn__fx">ƒ(t)</span>
-            <span>{labels.formulaBtn}</span>
-          </button>
+          {!guideVisible && (
+            <button
+              type="button"
+              className="eh-pill-action-btn"
+              onClick={() => setGuideVisible(true)}
+            >
+              <span className="eh-pill-action-btn__fx">↺</span>
+              <span>{labels.reopenGuide}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1573,10 +1313,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
             aria-label="观测设置"
             aria-expanded={settingsOpen}
             aria-pressed={settingsOpen}
-            onClick={() => {
-              setSettingsOpen((v) => !v)
-              setFormulaOpen(false)
-            }}
+            onClick={() => setSettingsOpen((v) => !v)}
           >
             <svg viewBox="0 0 24 24">
               <path d="M5 4v16m7-16v16m7-16v16M2 8h6m1 8h6m1-10h6" />
@@ -1605,84 +1342,103 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         </div>
       </header>
 
-      {/* Collapsible Kerr–Carter Time-Reversal Formula & Live Light-Cone Phase-Plot Card */}
-      {formulaOpen && (
-        <aside className="eh-formula-card" aria-label="克尔黑洞时间逆转公式与光锥相图">
-          <div className="eh-formula-card__head">
-            <div>
-              <span className="eh-formula-card__kicker">KERR–CARTER CTC ALGORITHM</span>
-              <h2>克尔环奇点 · 时间逆转公式</h2>
-            </div>
-            <button
-              type="button"
-              className="eh-formula-card__close"
-              onClick={() => setFormulaOpen(false)}
-              aria-label="关闭公式面板"
-            >
-              ×
-            </button>
-          </div>
-
-          <canvas
-            ref={diagramCanvasRef}
-            className="eh-lightcone-canvas"
-            width={284}
-            height={132}
-          />
-
-          <div className="eh-formula-list">
-            <div className="eh-formula-item">
-              <span className="eh-formula-item__tag">1 · 闭时曲线度规翻转判据 (Carter 1968)</span>
-              <code>g_φφ = r² + a² + 2Ma²/r &lt; 0 ⇔ r ∈ (-r_CTC, 0)</code>
-            </div>
-            <div className="eh-formula-item">
-              <span className="eh-formula-item__tag">2 · 克尔测地线时间流速方程</span>
-              <code>Σ · dt/dτ = [(r²+a²)(E(r²+a²) - aL_z)] / Δ(r) - a(aE - L_z)</code>
-            </div>
-            <div className="eh-formula-item">
-              <span className="eh-formula-item__tag">3 · 环奇点逆行闭时积分 (dτ &gt; 0 回到过去)</span>
-              <code>Δt = ∮_CTC (dt/dφ) dφ = -2πN · η &lt; 0</code>
+      {/* Guided Poetic Interactive Story Card — Single Unified Interaction! */}
+      {guideVisible && (
+        <section
+          className={`eh-story-card${promptRevealed ? ' is-revealed' : ''}${actIndex === 3 ? ' is-ctc' : ''}`}
+          aria-live="polite"
+        >
+          <div className="eh-story-card__top">
+            <span className="eh-story-card__step">{activeChapter.step}</span>
+            <div className="eh-story-card__top-right">
+              {actIndex >= 1 && (
+                <span ref={liveStatRef} className="eh-story-card__stat">
+                  {actIndex === 1 ? 'a/M = 0.000' : actIndex === 2 ? 'dt/dτ = +1.0×' : 'dt/dτ = -2.6× ↺'}
+                </span>
+              )}
+              <div className="eh-story-dots" role="tablist" aria-label="时空逆转章节">
+                {[0, 1, 2, 3].map((stepIdx) => (
+                  <button
+                    key={stepIdx}
+                    type="button"
+                    role="tab"
+                    aria-selected={actIndex === stepIdx}
+                    aria-label={`Step ${stepIdx}`}
+                    className={`eh-story-dot${actIndex === stepIdx ? ' is-active' : ''}${stepIdx < actIndex ? ' is-done' : ''}`}
+                    onClick={() => controlsRef.current?.goToAct(stepIdx)}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                className="eh-story-hide-btn"
+                onClick={() => setGuideVisible(false)}
+                title={labels.freeObserve}
+              >
+                {labels.freeObserve}
+              </button>
             </div>
           </div>
 
-          <div className="eh-formula-live-row">
-            <span>
-              径向坐标 <strong ref={radiusReadoutElRef}>+9.50 M</strong>
-            </span>
-            <span>
-              度规分量 g_φφ <strong ref={gPhiPhiElRef}>+91.3</strong>
-            </span>
-            <span>
-              阈值 r_CTC <strong>{hudState.rCtcMax.toFixed(2)} M</strong>
-            </span>
+          <h2 className="eh-story-card__title">{activeChapter.title}</h2>
+          <p className="eh-story-card__body">{activeChapter.body}</p>
+
+          {activeChapter.formula && (
+            <div className="eh-story-formula">
+              <code>{activeChapter.formula}</code>
+            </div>
+          )}
+
+          {actIndex === 3 && (
+            <div className="eh-story-clocks">
+              <div className="eh-story-clock">
+                <span>{labels.properClock}</span>
+                <strong ref={properClockRef}>+00:00.0s</strong>
+              </div>
+              <div className="eh-story-clock eh-story-clock--cosmos">
+                <span>{labels.cosmosClock}</span>
+                <strong ref={cosmosClockRef}>+00:00.0s</strong>
+              </div>
+              <div className="eh-story-clock">
+                <span>{labels.loopUnit} N</span>
+                <strong ref={loopCountRef}>0.0</strong>
+              </div>
+            </div>
+          )}
+
+          <div className="eh-story-actions">
+            {actIndex < 3 ? (
+              <button
+                type="button"
+                className="eh-story-cta"
+                onClick={() => controlsRef.current?.nextAct()}
+              >
+                <span>{activeChapter.cta}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`eh-story-cta eh-story-cta--rewind${rewindingBoost ? ' is-holding' : ''}`}
+                  onPointerDown={() => controlsRef.current?.setRewindBoost(true)}
+                  onPointerUp={() => controlsRef.current?.setRewindBoost(false)}
+                  onPointerLeave={() => controlsRef.current?.setRewindBoost(false)}
+                  onPointerCancel={() => controlsRef.current?.setRewindBoost(false)}
+                >
+                  <span className="eh-story-cta__pulse" aria-hidden="true" />
+                  <span>{rewindingBoost ? labels.rewindingNow : labels.holdRewind}</span>
+                </button>
+                <button
+                  type="button"
+                  className="eh-story-secondary"
+                  onClick={() => controlsRef.current?.goToAct(0)}
+                >
+                  {labels.replayGuide}
+                </button>
+              </>
+            )}
           </div>
-
-          <label className="eh-setting eh-setting--compact">
-            <span>{labels.spinLabel} (a=0 无逆流 → a→1 开启环喉)</span>
-            <output>{hudState.spin.toFixed(3)}</output>
-            <input
-              type="range"
-              min="0"
-              max="0.998"
-              step="0.002"
-              value={hudState.spin}
-              onChange={(e) => controlsRef.current?.setSpin(Number(e.target.value))}
-            />
-          </label>
-
-          <label className="eh-setting eh-setting--compact">
-            <span>逆行角动量比 L_z / ME</span>
-            <output>{hudState.retroL.toFixed(2)}</output>
-            <input
-              type="range"
-              min="-4.5"
-              max="-0.5"
-              step="0.05"
-              value={hudState.retroL}
-              onChange={(e) => controlsRef.current?.setRetroL(Number(e.target.value))}
-            />
-          </label>
-        </aside>
+        </section>
       )}
 
       {settingsOpen && (
@@ -1699,18 +1455,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
               俯瞰吸积盘
             </button>
           </div>
-          <label className="eh-setting">
-            {labels.spinLabel}
-            <output>{hudState.spin.toFixed(3)}</output>
-            <input
-              type="range"
-              min="0"
-              max="0.998"
-              step="0.002"
-              value={hudState.spin}
-              onChange={(e) => controlsRef.current?.setSpin(Number(e.target.value))}
-            />
-          </label>
           <label className="eh-setting">
             曝光
             <output>
@@ -1738,7 +1482,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
             />
           </label>
           <label className="eh-setting">
-            时间倍率
+            流动速度
             <output>{hudState.speed.toFixed(1)}×</output>
             <input
               type="range"
@@ -1777,85 +1521,20 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       )}
 
       <div className="eh-hud" aria-hidden="false">
-        <div className="eh-telemetry">
-          <div className={`eh-zone-pill${zoneMeta.cls}`}>
-            <span className="eh-zone-pill__dot" />
-            <span>{zoneMeta.title}</span>
-            <small>{zoneMeta.sub}</small>
+        <div className="eh-status">
+          <div className="eh-metric">
+            <span className="eh-metric__label">{labels.inclination}</span>
+            <span className="eh-metric__value">{hudState.angleDeg}°</span>
           </div>
-
-          <div className="eh-status">
-            <div className="eh-metric">
-              <span className="eh-metric__label">{labels.timeRate}</span>
-              <span
-                ref={dtRateElRef}
-                className={`eh-metric__value${hudState.ctcActive ? ' is-infinite' : hudState.depthU > 0.35 ? ' is-surging' : ''}`}
-              >
-                +1.16×
-              </span>
-            </div>
-            <div className="eh-metric">
-              <span className="eh-metric__label">{labels.properClock}</span>
-              <span ref={properClockElRef} className="eh-metric__value">
-                +00:00.0s
-              </span>
-            </div>
-            <div className="eh-metric">
-              <span className="eh-metric__label">{labels.coordClock}</span>
-              <span
-                ref={coordClockElRef}
-                className={`eh-metric__value${hudState.ctcActive ? ' is-infinite' : ''}`}
-              >
-                +00:00.0s
-              </span>
-            </div>
-            <div className="eh-metric eh-metric--hide-sm">
-              <span className="eh-metric__label">{labels.inclination}</span>
-              <span className="eh-metric__value">{hudState.angleDeg}°</span>
-            </div>
+          <div className="eh-metric">
+            <span className="eh-metric__label">{labels.magnification}</span>
+            <span className="eh-metric__value">{hudState.mag}×</span>
           </div>
         </div>
 
         <div className="eh-tools">
-          <div className="eh-scrubber-box">
-            <div className="eh-scrubber-labels">
-              <span>外视界 +9.5M</span>
-              <span className="eh-scrubber-labels__horizon">r₊ / r₋</span>
-              <span className="eh-scrubber-labels__ctc">CTC 逆时喉 (r&lt;0)</span>
-            </div>
-            <div className="eh-scrubber-track-wrap">
-              <input
-                type="range"
-                className="eh-scrubber-input"
-                min="0"
-                max="1"
-                step="0.004"
-                value={hudState.depthU}
-                aria-label={labels.depthLabel}
-                onChange={(e) => controlsRef.current?.setDepthU(Number(e.target.value))}
-              />
-              <span className="eh-scrubber-horizon-tick" style={{ left: '50%' }} />
-              <span
-                className="eh-scrubber-horizon-tick eh-scrubber-horizon-tick--ctc"
-                style={{ left: '80%' }}
-              />
-            </div>
-          </div>
-
           <span className="eh-hint">{labels.hintDesktop}</span>
-
           <div className="eh-toolbar" role="group" aria-label="Event Horizon Controls">
-            <button
-              type="button"
-              className={`eh-btn eh-btn--plunge${hudState.ctcDiveActive || hudState.ctcActive ? ' is-active is-ctc' : ''}`}
-              onClick={() => controlsRef.current?.toggleCtcTimeReversal()}
-            >
-              <span className="eh-plunge-dot" />
-              <span>
-                {hudState.ctcDiveActive || hudState.ctcActive ? labels.exitCtc : labels.engageCtc}
-              </span>
-            </button>
-            <span className="eh-divider" />
             <button
               type="button"
               className="eh-btn eh-btn--motion"
