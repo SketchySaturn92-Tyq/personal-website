@@ -1143,31 +1143,31 @@
 .pluto-layout {
   width: min(100%, 1260px);
   display: grid;
-  grid-template-columns: clamp(190px, 24vw, 280px) minmax(0, 1fr);
+  grid-template-columns: clamp(210px, 24vw, 286px) minmax(0, 1fr);
   gap: clamp(18px, 2.6vw, 40px);
-  align-items: center;
-  align-content: safe center;
+  align-items: start;
+  align-content: start;
   padding-top: 0;
 }
 
 .planet-page--saturn .planet-body {
-  justify-content: center;
+  justify-content: flex-start;
+  padding-top: clamp(88px, 11vh, 128px);
 }
 
 .planet-page--saturn .pluto-layout {
-  min-height: min(760px, 100%);
-  align-content: safe center;
-  align-items: center;
+  align-content: start;
+  align-items: start;
 }
 
 .planet-page--saturn .pluto-rail {
-  align-self: center;
+  align-self: start;
   position: static;
   top: auto;
 }
 
 .planet-page--saturn .pluto-stage {
-  align-self: center;
+  align-self: start;
 }
 
 .pluto-rail {
@@ -1186,9 +1186,10 @@
 .pluto-rail__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(22px, 2.3vw, 30px);
+  font-size: clamp(20px, 2vw, 26px);
   font-weight: 400;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .pluto-rail__gh-link {
@@ -1266,11 +1267,15 @@
 }
 
 .pluto-slot-list {
-  display: grid;
-  gap: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 224px;
 }
 
 .pluto-slot-btn {
+  flex: 1 1 0;
+  min-height: 44px;
   outline: none;
   display: flex;
   align-items: center;
@@ -1316,7 +1321,7 @@
   background: rgba(10, 14, 25, 0.88);
   backdrop-filter: blur(18px);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52);
-  align-self: center;
+  align-self: start;
   width: 100%;
   min-width: 0;
 }
@@ -1405,6 +1410,9 @@
 }
 
 @media (max-width: 620px) {
+  .planet-page--saturn .planet-body {
+    padding-top: 24px;
+  }
   .pluto-layout {
     grid-template-columns: 1fr;
   }
@@ -1412,7 +1420,12 @@
     position: static;
   }
   .pluto-slot-list {
+    display: grid;
+    height: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pluto-slot-btn {
+    flex: initial;
   }
 }
 
