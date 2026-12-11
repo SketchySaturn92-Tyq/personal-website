@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Event Horizon · 黑洞观测器 & 时空逆转交互导览
- *
- * Experience flow:
- *   Act 0 (intro)   — 100% pristine original Schwarzschild black hole (a = 0),
- *                     followed by a gentle poetic invitation ("如果能够逆转时空的话……").
- *   Act 1 (spin)    — Spin up to a near-extremal Kerr black hole (a/M -> 0.988),
- *                     opening the Ring Singularity & Bardeen D-shaped shadow without overexposure.
- *   Act 2 (horizon) — Cross outer & inner Cauchy horizons (Δ(r) < 0), swapping space & time
- *                     roles with a sapphire Cauchy blue-sheet caustic ring.
- *   Act 3 (ctc)     — Enter Carter's Closed Timelike Curve throat (r ∈ (-r_CTC, 0), g_φφ < 0),
- *                     reversing plasma flow & cosmos clock Δt while proper clock τ ticks forward,
- *                     with a single tactile "按住加速逆转时空" interaction!
+ * Event Horizon · 黑洞观测器
+ * 4th-order Schwarzschild geodesic ray-tracer with HDR 4-level optical bloom,
+ * auto-cruise, exposure/glow/speed/quality controls, view presets, and 4K capture.
  */
 
 const VERTEX_SHADER = `
@@ -31,16 +22,10 @@ const FRAGMENT_SHADER = `
 precision highp float;
 uniform vec2 uResolution;
 uniform float uTime;
-uniform float uProperPhase;
 uniform float uYaw;
 uniform float uElevation;
 uniform float uZoom;
 uniform float uDetail;
-uniform float uSpin;
-uniform float uCauchyBlend;
-uniform float uCtcBlend;
-uniform float uBoost;
-uniform float uOffsetY;
 uniform bool uEncoded;
 const float PI = 3.141592654;
 const float CRIT = 5.196152423;
@@ -131,9 +116,8 @@ float orbitalNoise(float radius,float phase,float radialFrequency,float cells,ve
 }
 
 vec2 flowingMaterial(float radius,float angle,float age,float epoch,float footprint) {
-    float kerrBoost=1.+.34*uSpin;
-    float orbitalSpeed=.30*kerrBoost*pow(8./max(3.6,radius),1.5);
-    float phase=angle-.10*uTime-(orbitalSpeed-.10)*age+(.74+.24*uSpin)*log(max(.5,radius/6.));
+    float orbitalSpeed=.30*pow(8./radius,1.5);
+    float phase=angle-.10*uTime-(orbitalSpeed-.10)*age+.74*log(radius/6.);
     vec2 seed=vec2(27.,9.)+epoch*vec2(17.37,31.71);
     float broad=orbitalNoise(radius,phase,.52,13.,seed,footprint);
     float warped=radius+.90*(broad-.5);
@@ -152,10 +136,6 @@ vec3 thermalColor(float kelvin) {
 vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impact,float arc) {
     float w=state.x;
     float radius=1./max(.00001,w);
-    // At uSpin = 0: 100% identical to original pristine Schwarzschild (rIsco = 6.0)!
-    // As uSpin -> 1: ISCO contracts gently inward while wNorm preserves velvety HDR exposure!
-    float rIsco=mix(6.,4.55,uSpin*uSpin);
-    float wMax=1./(rIsco*.965);
     float footprint;
 #ifdef GL_OES_standard_derivatives
     footprint=max(pixel*.45,abs(dFdx(radius))+abs(dFdy(radius)));
@@ -166,9 +146,8 @@ vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impac
     footprint=pixel*(radius/impact+abs(state.y)*radius*radius*angleGradient);
     footprint*=1.+order*.5/max(.12,abs(impact-CRIT));
 #endif
-    if(w<=.025 || w>=wMax)return vec4(0.);
-    float frameDragAz=uSpin*.85*pow(w,1.3);
-    float angle=atan(az.y,az.x)+uYaw+frameDragAz;
+    if(w<=.025 || w>=.173)return vec4(0.);
+    float angle=atan(az.y,az.x)+uYaw;
     const float lifetime=22.;
     float age0=mod(uTime,lifetime);
     float age1=mod(uTime+lifetime*.5,lifetime);
@@ -180,52 +159,33 @@ vec4 plasma(vec2 state,vec2 az,float order,float pixel,vec2 position,float impac
     vec2 material=mix(material1,material0,blend);
     float detail=0.;
     if(uDetail>.3 && order<1.5) {
-        float phase=angle-.15*uTime+(.74+.20*uSpin)*log(max(.5,radius/6.));
+        float phase=angle-.15*uTime+.74*log(radius/6.);
         detail=orbitalNoise(material.y,phase,11.3,149.,vec2(17.,63.),footprint)-.5;
         detail+=.35*(orbitalNoise(material.y+.065*detail,phase,26.,233.,vec2(41.,89.),footprint)-.5);
     }
     float flow=exp(material.x+.48*detail);
-    float inner=1.-exp(-max(0.,radius-rIsco)/.68);
+    float inner=1.-exp(-max(0.,radius-6.)/.68);
     float taper=exp(-pow(radius/22.,3.4));
     float density=flow*exp(-pow(radius/26.,4.));
-    float opacity=smoothstep(rIsco-.01,rIsco+.08,radius)*(1.-exp(-10.*density));
-
-    // Normalized inverse-radius keeps high-spin Kerr disk rich molten gold/sapphire (NEVER blown white!)
-    float wNorm=w*(rIsco/6.);
-    float dopplerGain=1.+.16*uSpin;
-    float shift=sqrt(clamp(1.-3./max(3.2,radius*(6./rIsco)),.08,1.))/
-                max(.37,1.+dopplerGain*cos(uElevation)*position.x*pow(wNorm,1.5));
-    float heat=2.55*pow(6.*wNorm,2.5)*inner*taper*flow*pow(shift,3.);
-    float temperature=clamp((4250.+520.*uSpin)*pow(8.*wNorm,.58)*pow(shift,.82)*pow(flow,.16),1300.,8600.);
-    // Relativistic gravitational blueshift along the inner ISCO rim when CTC time-reversal engages
-    if(uCtcBlend>.005) {
-        temperature=clamp(temperature+950.*uCtcBlend*(.35+.65*uBoost)*inner,1300.,11000.);
-    }
+    float opacity=smoothstep(5.99,6.08,radius)*(1.-exp(-10.*density));
+    float shift=sqrt(1.-3./radius)/max(.37,1.+cos(uElevation)*position.x*pow(w,1.5));
+    float heat=2.55*pow(6.*w,2.5)*inner*taper*flow*pow(shift,3.);
+    float temperature=clamp(4250.*pow(8.*w,.58)*pow(shift,.82)*pow(flow,.16),1300.,8200.);
     vec3 emission=thermalColor(temperature)*heat;
-    emission+=thermalColor(max(1600.,temperature*.8))*.024*pow(8.*wNorm,1.2)*taper*flow*inner;
+    emission+=thermalColor(max(1600.,temperature*.8))*.024*pow(8.*w,1.2)*taper*flow*inner;
     return vec4(emission*opacity,opacity);
 }
 
 void main() {
     vec2 size=max(uResolution,vec2(1.));
     float unit=max(59./size.x,33.1875/size.y)/uZoom;
-    vec2 rawPos=(gl_FragCoord.xy-vec2(.5,.5+uOffsetY)*size)*unit;
+    vec2 position=(gl_FragCoord.xy-.5*size)*unit;
     float roll=.12217;
-    vec2 position=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*rawPos;
-
+    position=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*position;
+    float impact=max(length(position),.0001);
+    vec2 imageDirection=position/impact;
     float elevation=clamp(uElevation,.018,1.54);
     float se=sin(elevation),ce=cos(elevation);
-
-    // At uSpin = 0 (initial entry): 100% identical to original Schwarzschild geometry!
-    // As uSpin -> 1: smooth Bardeen D-shaped Kerr frame-dragging asymmetry emerges!
-    float shadowShiftX=.82*uSpin*ce;
-    vec2 kerrPos=position-vec2(shadowShiftX,0.);
-    float rawImpact=max(length(kerrPos),.0001);
-    vec2 imageDirection=kerrPos/rawImpact;
-    float cosPsi=imageDirection.x;
-    float dShapeScale=1.+uSpin*ce*(.16*cosPsi+.04*(1.-cosPsi*cosPsi));
-    float impact=max(rawImpact/max(.70,dShapeScale),.0001);
-
     float arc=atan(se,-ce*imageDirection.y);
     vec2 ray=vec2(0.,1./impact);
     vec2 azimuth=normalize(vec2(imageDirection.x*sin(arc),ce*cos(arc)-se*imageDirection.y*sin(arc)));
@@ -236,73 +196,26 @@ void main() {
         float steps=abs(impact-CRIT)<.24 ? 24. : 16.;
         traceArc(ray,arc,phi,steps);
         if(ray.x<=0. || ray.x>.5)break;
-        vec4 light=plasma(ray,azimuth,float(crossing),unit,kerrPos,impact,arc);
+        vec4 light=plasma(ray,azimuth,float(crossing),unit,position,impact,arc);
         gas+=transmission*light.rgb;
         transmission*=1.-light.a;
         if(transmission<.006)break;
         azimuth=-azimuth;
         arc=PI;
     }
-
-    // Act 2 & 3: Razor-sharp nested relativistic Einstein photon sub-ring along the Bardeen rim
-    float ringReveal=clamp(max(uCauchyBlend,uCtcBlend*.85),0.,1.);
-    if(ringReveal>.005) {
-        float n1Ring=exp(-pow((impact-CRIT)/.055,2.));
-        float n2Ring=exp(-pow((impact-CRIT*.986)/.024,2.))*.65;
-        float dopplerWarm=.5+.5*cosPsi;
-        vec3 dopplerTone=mix(vec3(.88,.64,.36),vec3(1.,.95,.86),dopplerWarm);
-        vec3 starlightEdge=mix(dopplerTone,vec3(.86,.92,1.),.22+.28*uBoost);
-        float azFine=.82+.18*sin(atan(imageDirection.y,imageDirection.x)*2.-uProperPhase*1.8);
-        gas+=transmission*starlightEdge*(n1Ring+n2Ring)*azFine*ringReveal*(.28+.18*uBoost);
-    }
-
     vec3 background=vec3(0.);
     if(ray.x<0. && transmission>.006) {
         vec3 observer=vec3(0.,se,ce);
         vec3 up=vec3(0.,ce,-se);
         vec3 tangent=vec3(imageDirection.x,0.,0.)+up*imageDirection.y;
         vec3 direction=normalize(observer*cos(phi)+tangent*(sin(phi)+impact/28.));
-        float dragTwist=uSpin*1.95/(1.+.18*impact*impact);
-        float yawTotal=uYaw+dragTwist;
-        direction.xz=mat2(cos(yawTotal),-sin(yawTotal),sin(yawTotal),cos(yawTotal))*direction.xz;
+        direction.xz=mat2(cos(uYaw),-sin(uYaw),sin(uYaw),cos(uYaw))*direction.xz;
         float footprint=unit/28.;
 #ifdef GL_OES_standard_derivatives
         footprint=max(footprint,length(dFdx(direction))+length(dFdy(direction)));
 #endif
         background=deepSky(direction,footprint)*transmission;
     }
-
-    // Act 3: Kerr Ring Singularity (r=0, θ=π/2) precision optical caustic & deep obsidian throat
-    if(ray.x>=.5 && uCtcBlend>.004 && uSpin>.08 && transmission>.01) {
-        float rIscoCur=mix(6.,4.55,uSpin*uSpin);
-        float bFront=min(CRIT,se*rIscoCur/sqrt(max(.25,1.-2./rIscoCur)));
-        float xCenter=.16*CRIT*uSpin*ce*.5;
-        float yCenter=.5*(CRIT-bFront);
-        float cavityHalfH=.5*(CRIT+bFront);
-        vec2 ctcPos=kerrPos-vec2(xCenter,yCenter);
-
-        float ringScale=min(2.35*uSpin,cavityHalfH*.72);
-        float tiltAspect=mix(.46,.94,se);
-        vec2 rUv=vec2(ctcPos.x,ctcPos.y/max(.36,tiltAspect));
-        float rho=length(rUv);
-        float thetaRing=atan(rUv.y,rUv.x);
-
-        float phaseRate=uProperPhase*(1.6+uBoost*2.6);
-        float causticLine=exp(-pow((rho-ringScale)/.022,2.))*(.95+.55*uBoost);
-        float causticAura=exp(-pow((rho-ringScale)/.11,2.))*(.12+.10*uBoost);
-        float causticRipple=.78+.22*sin(thetaRing*2.-phaseRate);
-        vec3 luxuryPlatinum=mix(vec3(1.,.92,.78),vec3(.84,.92,1.),.35+.45*uBoost);
-
-        float portalMask=smoothstep(ringScale+.04,max(.02,ringScale-.22),rho);
-        vec3 throatDir=normalize(vec3(rUv*.26,-1.));
-        throatDir.xz=mat2(cos(-uYaw+phaseRate*.05),sin(-uYaw+phaseRate*.05),
-                         -sin(-uYaw+phaseRate*.05),cos(-uYaw+phaseRate*.05))*throatDir.xz;
-        vec3 sheetStars=deepSky(throatDir,unit/22.)*.75*portalMask;
-
-        vec3 interiorTotal=(luxuryPlatinum*(causticLine+causticAura)*causticRipple+sheetStars)*uCtcBlend;
-        background+=interiorTotal*transmission;
-    }
-
     vec3 radiance=max(gas+background,0.);
     gl_FragColor=vec4(uEncoded?sqrt(clamp(radiance/16.,0.,1.)):radiance,1.);
 }
@@ -368,25 +281,7 @@ const MIN_ZOOM = 0.65
 const MAX_ZOOM = 2.4
 const INITIAL_ELEVATION = 0.135
 
-// 4 Guided Narrative Acts (0 = Original Pristine Black Hole -> 1 = Kerr Spin -> 2 = Dual Horizons -> 3 = CTC Time Reversal)
-const ACT_TARGETS = [
-  { spin: 0.0, cauchy: 0.0, ctc: 0.0, elevation: INITIAL_ELEVATION, zoom: 1.0, rate: 1.0 },
-  { spin: 0.988, cauchy: 0.0, ctc: 0.0, elevation: 0.16, zoom: 1.04, rate: 1.85 },
-  { spin: 0.992, cauchy: 1.0, ctc: 0.08, elevation: 0.21, zoom: 1.15, rate: 6.2 },
-  { spin: 0.994, cauchy: 0.45, ctc: 1.0, elevation: 0.34, zoom: 1.24, rate: -2.6 },
-]
-
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
-
-function formatSignedClock(sec) {
-  const neg = sec < -0.005
-  const abs = Math.abs(sec)
-  const mins = Math.floor(abs / 60)
-  const rem = abs - mins * 60
-  const mm = String(mins).padStart(2, '0')
-  const ss = rem.toFixed(1).padStart(4, '0')
-  return `${neg ? '-' : '+'}${mm}:${ss}s`
-}
 
 export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
   const stageRef = useRef(null)
@@ -401,30 +296,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
   const [captureStatus, setCaptureStatus] = useState('')
   const [capturing, setCapturing] = useState(false)
 
-  // Progressive poetic guided experience state:
-  // Enters on the 100% original pristine black hole; after 1.15s the poetic prompt fades in smoothly.
-  const [promptRevealed, setPromptRevealed] = useState(false)
-  const [guideVisible, setGuideVisible] = useState(true)
-  const guideVisibleRef = useRef(true)
-  guideVisibleRef.current = guideVisible
-  const [actIndex, setActIndex] = useState(0)
-  const [formulaOpen, setFormulaOpen] = useState(false)
-  const [rewindingBoost, setRewindingBoost] = useState(false)
-
-  useEffect(() => {
-    setFormulaOpen(false)
-  }, [actIndex])
-
-  useEffect(() => {
-    controlsRef.current?.wake?.()
-  }, [guideVisible])
-
-  // Direct 60fps DOM refs for zero-overhead live readouts inside the story card
-  const properClockRef = useRef(null)
-  const cosmosClockRef = useRef(null)
-  const loopCountRef = useRef(null)
-  const liveStatRef = useRef(null)
-
   const [hudState, setHudState] = useState({
     angleDeg: ((INITIAL_ELEVATION * 180) / Math.PI).toFixed(1),
     mag: '1.00',
@@ -437,12 +308,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     atMinZoom: false,
     atMaxZoom: false,
   })
-
-  // Gentle 1.15s quiet contemplation on the original pristine black hole before the poetic prompt appears
-  useEffect(() => {
-    const t = window.setTimeout(() => setPromptRevealed(true), 1150)
-    return () => window.clearTimeout(t)
-  }, [])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -460,25 +325,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     let elevation = INITIAL_ELEVATION
     let zoom = 1
     const camera = { yaw: 0, elevation: INITIAL_ELEVATION, zoom: 1 }
-
-    // Starts at 100% original pristine Schwarzschild black hole (spin=0, cauchy=0, ctc=0)!
-    let currentAct = 0
-    let spin = 0
-    let targetSpin = 0
-    let cauchyBlend = 0
-    let targetCauchy = 0
-    let ctcBlend = 0
-    let targetCtc = 0
-    let offsetY = 0
-    let timeRate = 1.0
-    let targetRate = 1.0
-    let boostHold = false
-    let boostSmooth = 0
-
-    let properClockSec = 0
-    let cosmosClockSec = 0
-    let ctcOrbits = 0
-
     let cruise = false
     let cruiseTime = 0
     let exposure = 0
@@ -492,7 +338,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     let raf = 0
     let lastTime = null
     let sceneTime = 0
-    let properPhase = 0
     let adaptiveScale = 1
     let slowFrames = 0
     let fastFrames = 0
@@ -517,44 +362,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         atMinZoom: zoom <= MIN_ZOOM + 1e-4,
         atMaxZoom: zoom >= MAX_ZOOM - 1e-4,
       })
-    }
-
-    const scheduleFrame = () => {
-      if (drawing && !raf && !document.hidden && !pausedPropRef.current) {
-        raf = window.requestAnimationFrame(render)
-      }
-    }
-
-    const applyAct = (nextAct) => {
-      const idx = clamp(nextAct, 0, ACT_TARGETS.length - 1)
-      const prevAct = currentAct
-      currentAct = idx
-      const spec = ACT_TARGETS[idx]
-      targetSpin = spec.spin
-      targetCauchy = spec.cauchy
-      targetCtc = spec.ctc
-      targetRate = spec.rate
-      elevation = spec.elevation
-      zoom = spec.zoom
-      if (idx !== 3) {
-        boostHold = false
-        setRewindingBoost(false)
-      }
-      if (idx === 0) {
-        properClockSec = 0
-        cosmosClockSec = 0
-        ctcOrbits = 0
-      }
-      if (idx === 3 && prevAct !== 3) {
-        window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: true } }))
-      } else if (idx === 0 && prevAct === 3) {
-        window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: false } }))
-      }
-      animated = true
-      lastTime = null
-      setActIndex(idx)
-      syncHud()
-      scheduleFrame()
     }
 
     const createBloom = (ctx, link) => {
@@ -701,19 +508,13 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       gl.viewport(0, 0, rw, rh)
       gl.uniform2f(locations.uResolution, rw, rh)
       gl.uniform1f(locations.uTime, sceneTime)
-      gl.uniform1f(locations.uProperPhase, properPhase)
       gl.uniform1f(locations.uYaw, camera.yaw)
       gl.uniform1f(locations.uElevation, camera.elevation)
       gl.uniform1f(locations.uZoom, camera.zoom)
       gl.uniform1f(locations.uDetail, software && animated && !isCapturing ? 0.5 : 1)
-      gl.uniform1f(locations.uSpin, spin)
-      gl.uniform1f(locations.uCauchyBlend, cauchyBlend)
-      gl.uniform1f(locations.uCtcBlend, ctcBlend)
-      gl.uniform1f(locations.uBoost, boostSmooth)
-      gl.uniform1f(locations.uOffsetY, offsetY)
       gl.uniform1i(locations.uEncoded, bloom.encoded ? 1 : 0)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      bloom.finish(exposure, glow + ctcBlend * 0.08 + boostSmooth * 0.1)
+      bloom.finish(exposure, glow)
     }
 
     const saveFrame = async () => {
@@ -748,7 +549,13 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       }
     }
 
-    function render(timestamp) {
+    const scheduleFrame = () => {
+      if (drawing && !raf && !document.hidden && !pausedPropRef.current) {
+        raf = window.requestAnimationFrame(render)
+      }
+    }
+
+    const render = (timestamp) => {
       raf = 0
       if (!drawing || document.hidden || !gl || pausedPropRef.current) return
       const delta = lastTime === null ? 0 : (timestamp - lastTime) / 1000
@@ -761,52 +568,18 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         elevation = INITIAL_ELEVATION + 0.35 * (1 - Math.cos(cruiseTime * 0.045))
       }
 
-      // Smooth cinematic transition between Acts 0 -> 1 -> 2 -> 3
-      const actEase = 1 - Math.exp(-stepTime * 1.9)
-      spin += (targetSpin - spin) * actEase
-      cauchyBlend += (targetCauchy - cauchyBlend) * actEase
-      ctcBlend += (targetCtc - ctcBlend) * actEase
-      boostSmooth += ((boostHold && currentAct === 3 ? 1 : 0) - boostSmooth) * (1 - Math.exp(-stepTime * 5.2))
-
-      const effectiveTargetRate =
-        currentAct === 3 ? targetRate - boostSmooth * 9.8 : targetRate
-      timeRate += (effectiveTargetRate - timeRate) * (1 - Math.exp(-stepTime * 3.0))
-
-      if (currentAct === 3 && animated) {
-        yaw -= stepTime * (0.09 + boostSmooth * 0.42) * speed
-      }
-
-      const easing = 1 - Math.exp(-stepTime * 6.5)
+      const easing = 1 - Math.exp(-stepTime * 13)
       camera.yaw += (yaw - camera.yaw) * easing
       camera.elevation += (elevation - camera.elevation) * easing
-      camera.zoom += (zoom + boostSmooth * 0.08 - camera.zoom) * easing
-
-      const viewW = canvas.clientWidth || window.innerWidth || 1200
-      const targetOffsetY = guideVisibleRef.current ? (viewW <= 760 ? 0.1 : 0.05) : 0.0
-      offsetY += (targetOffsetY - offsetY) * (1 - Math.exp(-stepTime * 4.5))
-
+      camera.zoom += (zoom - camera.zoom) * easing
       const moving =
         Math.abs(camera.yaw - yaw) +
           Math.abs(camera.elevation - elevation) +
-          Math.abs(camera.zoom - zoom) +
-          Math.abs(targetSpin - spin) +
-          Math.abs(targetCtc - ctcBlend) +
-          Math.abs(targetOffsetY - offsetY) >
-        0.0002
+          Math.abs(camera.zoom - zoom) >
+        0.00005
 
       if (animated && delta > 0) {
-        const dTau = Math.min(delta, 0.2) * speed
-        properPhase += dTau
-        if (currentAct >= 1) {
-          properClockSec += dTau
-          cosmosClockSec += dTau * timeRate
-          if (currentAct === 3) {
-            ctcOrbits += dTau * (0.45 + boostSmooth * 1.95)
-          }
-        }
-        // Plasma & spacetime flow strictly follows dt = (dt/dτ) * dτ!
-        sceneTime += dTau * clamp(timeRate, -11.5, 6.5)
-
+        sceneTime += Math.min(delta, 0.25) * speed
         slowFrames = delta > 0.047 ? slowFrames + 1 : 0
         fastFrames = delta < 0.022 ? fastFrames + 1 : 0
         if (slowFrames >= 7) {
@@ -816,26 +589,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         if (fastFrames >= 130) {
           adaptiveScale = Math.min(1, adaptiveScale + 0.08)
           fastFrames = 0
-        }
-      }
-
-      // Direct 60fps DOM updates inside the story card (0 React re-renders!)
-      if (properClockRef.current) {
-        properClockRef.current.textContent = formatSignedClock(properClockSec)
-      }
-      if (cosmosClockRef.current) {
-        cosmosClockRef.current.textContent = formatSignedClock(cosmosClockSec)
-      }
-      if (loopCountRef.current) {
-        loopCountRef.current.textContent = `${ctcOrbits.toFixed(1)}`
-      }
-      if (liveStatRef.current) {
-        if (currentAct === 1) {
-          liveStatRef.current.textContent = `a/M = ${spin.toFixed(3)}`
-        } else if (currentAct === 2) {
-          liveStatRef.current.textContent = `dt/dτ = +${Math.max(1, timeRate).toFixed(1)}×`
-        } else if (currentAct === 3) {
-          liveStatRef.current.textContent = `dt/dτ = ${timeRate.toFixed(1)}× ↺`
         }
       }
 
@@ -935,23 +688,11 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
         gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0)
 
         locations = {}
-        ;[
-          'uResolution',
-          'uTime',
-          'uProperPhase',
-          'uYaw',
-          'uElevation',
-          'uZoom',
-          'uDetail',
-          'uSpin',
-          'uCauchyBlend',
-          'uCtcBlend',
-          'uBoost',
-          'uOffsetY',
-          'uEncoded',
-        ].forEach((name) => {
-          locations[name] = gl.getUniformLocation(program, name)
-        })
+        ;['uResolution', 'uTime', 'uYaw', 'uElevation', 'uZoom', 'uDetail', 'uEncoded'].forEach(
+          (name) => {
+            locations[name] = gl.getUniformLocation(program, name)
+          },
+        )
 
         const info = gl.getExtension('WEBGL_debug_renderer_info')
         software =
@@ -991,7 +732,10 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     const reset = () => {
       stopCruise()
       yaw = Math.round(camera.yaw / (2 * Math.PI)) * 2 * Math.PI
-      applyAct(0)
+      elevation = INITIAL_ELEVATION
+      zoom = 1
+      syncHud()
+      scheduleFrame()
     }
 
     const toggleMotion = () => {
@@ -1004,20 +748,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     }
 
     controlsRef.current = {
-      wake: () => scheduleFrame(),
-      goToAct: (idx) => applyAct(idx),
-      nextAct: () => applyAct(currentAct < 3 ? currentAct + 1 : 0),
-      setRewindBoost: (active) => {
-        if (currentAct !== 3) return
-        boostHold = Boolean(active)
-        setRewindingBoost(boostHold)
-        if (boostHold) {
-          animated = true
-          lastTime = null
-          window.dispatchEvent(new CustomEvent('ss92-ctc-shimmer', { detail: { engaging: true } }))
-        }
-        scheduleFrame()
-      },
       zoomIn: () => setZoom(zoom * 1.18),
       zoomOut: () => setZoom(zoom / 1.18),
       reset,
@@ -1086,22 +816,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
     }
 
-    let canvasHoldTimer = 0
-    let canvasDownOrigin = null
-    let canvasHoldingRewind = false
-
-    const cancelCanvasHold = () => {
-      if (canvasHoldTimer) {
-        window.clearTimeout(canvasHoldTimer)
-        canvasHoldTimer = 0
-      }
-      canvasDownOrigin = null
-      if (canvasHoldingRewind) {
-        canvasHoldingRewind = false
-        controlsRef.current?.setRewindBoost(false)
-      }
-    }
-
     const onPointerDown = (event) => {
       if (!drawing || event.button !== 0) return
       setSettingsOpen(false)
@@ -1109,34 +823,14 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       syncHud()
       canvas.setPointerCapture?.(event.pointerId)
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      if (fingers.size === 1 && currentAct === 3) {
-        cancelCanvasHold()
-        canvasDownOrigin = { x: event.clientX, y: event.clientY }
-        canvasHoldTimer = window.setTimeout(() => {
-          canvasHoldTimer = 0
-          if (fingers.size === 1 && currentAct === 3) {
-            canvasHoldingRewind = true
-            controlsRef.current?.setRewindBoost(true)
-          }
-        }, 180)
-      } else {
-        cancelCanvasHold()
-      }
     }
 
     const onPointerMove = (event) => {
       const before = fingers.get(event.pointerId)
       if (!before) return
-      if (canvasDownOrigin && !canvasHoldingRewind) {
-        const dist = Math.hypot(event.clientX - canvasDownOrigin.x, event.clientY - canvasDownOrigin.y)
-        if (dist > 6 && canvasHoldTimer) {
-          window.clearTimeout(canvasHoldTimer)
-          canvasHoldTimer = 0
-        }
-      }
       const previousSpan = fingers.size === 2 ? span() : 0
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      if (fingers.size === 1 && !canvasHoldingRewind) {
+      if (fingers.size === 1) {
         orbit(event.clientX - before.x, event.clientY - before.y)
       } else if (fingers.size === 2 && previousSpan > 0) {
         setZoom((zoom * span()) / previousSpan)
@@ -1145,7 +839,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
 
     const clearFinger = (event) => {
       fingers.delete(event.pointerId)
-      cancelCanvasHold()
     }
 
     const onKeyDown = (event) => {
@@ -1175,11 +868,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           setZoom(zoom / 1.1)
           break
         case ' ':
-          if (currentAct === 3) {
-            if (!event.repeat) controlsRef.current?.setRewindBoost(true)
-          } else if (!event.repeat) {
-            toggleMotion()
-          }
+          if (!event.repeat) toggleMotion()
           break
         case 'r':
         case 'R':
@@ -1189,12 +878,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           return
       }
       event.preventDefault()
-    }
-
-    const onKeyUp = (event) => {
-      if (event.key === ' ' && currentAct === 3) {
-        controlsRef.current?.setRewindBoost(false)
-      }
     }
 
     const onVisibility = () => {
@@ -1216,7 +899,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     canvas.addEventListener('pointercancel', clearFinger)
     canvas.addEventListener('lostpointercapture', clearFinger)
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
 
@@ -1231,9 +913,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       canvas.removeEventListener('pointerup', clearFinger)
       canvas.removeEventListener('pointercancel', clearFinger)
       canvas.removeEventListener('lostpointercapture', clearFinger)
-      cancelCanvasHold()
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
       if (gl) {
@@ -1254,7 +934,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
   }
 
   const labels = {
-    eyebrow: hudCopy?.eyebrow || '黑洞观测器',
     inclination: hudCopy?.inclination || '盘面仰角',
     magnification: hudCopy?.magnification || '视图倍率',
     hintDesktop: hudCopy?.hintDesktop || '拖动环视 · 滚轮缩放',
@@ -1263,56 +942,7 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
     zoomOut: hudCopy?.zoomOut || '缩小',
     zoomIn: hudCopy?.zoomIn || '放大',
     reset: hudCopy?.reset || '复位视角',
-    reopenGuide: hudCopy?.reopenGuide || '逆转时空引导',
-    freeObserve: hudCopy?.freeObserve || '自由观测',
-    replayGuide: hudCopy?.replayGuide || '重头体验',
-    properClock: hudCopy?.properClock || '你的腕表 τ',
-    cosmosClock: hudCopy?.cosmosClock || '宇宙时间 Δt',
-    loopUnit: hudCopy?.loopUnit || '逆行绕环',
-    holdRewind: hudCopy?.holdRewind || '按住加速逆转时空 ↺',
-    rewindingNow: hudCopy?.rewindingNow || '正在加速倒流宇宙时间…',
   }
-
-  const storyChapters = [
-    {
-      step: hudCopy?.act0Step || 'PROLOGUE',
-      title: hudCopy?.act0Title || '如果能够逆转时空的话……',
-      body:
-        hudCopy?.act0Body ||
-        '眼前是一颗静止的史瓦西黑洞——在这里，时间只会停滞并坠向终点。但在广义相对论中，旋转黑洞留下了一道逆转时间的数学缝隙。',
-      formula: null,
-      cta: hudCopy?.act0Cta || '探寻逆转时间的公式 →',
-    },
-    {
-      step: hudCopy?.act1Step || '01 / 03 · 唤醒克尔自旋',
-      title: hudCopy?.act1Title || '第一步：让黑洞高速旋转',
-      body:
-        hudCopy?.act1Body ||
-        '只有当黑洞自旋 a → M 时，参考系拖拽才会压扁视界阴影，将中心毁灭一切的「点奇点」撑开成一道可穿行的中空「环奇点」。',
-      formula: 'r_CTC(a) > 0  ⇔  a = J/Mc > 0',
-      cta: hudCopy?.act1Cta || '下一步：跃入双视界 →',
-    },
-    {
-      step: hudCopy?.act2Step || '02 / 03 · 跨越内外视界',
-      title: hudCopy?.act2Title || '第二步：时间与空间互换角色',
-      body:
-        hudCopy?.act2Body ||
-        '跨越外视界 r₊ 与柯西内视界 r₋ 之间，度规项 Δ(r) 翻转为负——空间变成时间，外部宇宙的未来在眼前瞬间浓缩为蓝移光环。',
-      formula: 'Σ · dt/dτ = [(r²+a²)(E(r²+a²)-aL_z)] / Δ(r) - a(aE-L_z)',
-      cta: hudCopy?.act2Cta || '穿入环奇点 · 启动逆流 ↺',
-    },
-    {
-      step: hudCopy?.act3Step || '03 / 03 · 卡特闭时曲线 (Carter CTC)',
-      title: hudCopy?.act3Title || '第三步：绕环逆行，让宇宙时间倒流',
-      body:
-        hudCopy?.act3Body ||
-        '穿过环奇点进入负空间叶 r < 0，角度度规 g_φφ 翻转为负。沿着环奇点逆向盘旋：你的腕表仍在向前走，宇宙的时间却在向过去倒流。',
-      formula: 'g_φφ = r² + a² + 2Ma²/r < 0  ⇒  Δt = -2πN·η < 0',
-      cta: null,
-    },
-  ]
-
-  const activeChapter = storyChapters[actIndex] || storyChapters[0]
 
   return (
     <div ref={stageRef} className="eh-stage" aria-label="Event Horizon · 黑洞观测器">
@@ -1323,35 +953,16 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
       <header className="eh-header">
         <div>
           <div className="eh-eyebrow">
-            <svg
-              className="eh-sigil"
-              viewBox="0 0 28 20"
-              fill="none"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
+            <svg className="eh-sigil" viewBox="0 0 28 20" fill="none" stroke="currentColor" aria-hidden="true">
               <circle cx="14" cy="10" r="6.4" />
               <ellipse cx="14" cy="10" rx="13" ry="2.3" transform="rotate(-17 14 10)" />
             </svg>
-            {labels.eyebrow}
+            黑洞观测器
           </div>
-          <h1 className="eh-title" lang="en">
-            Event Horizon
-          </h1>
+          <h1 className="eh-title" lang="en">Event Horizon</h1>
         </div>
 
         <div className="eh-header-actions">
-          {!guideVisible && (
-            <button
-              type="button"
-              className="eh-pill-action-btn"
-              onClick={() => setGuideVisible(true)}
-            >
-              <span className="eh-pill-action-btn__fx">↺</span>
-              <span>{labels.reopenGuide}</span>
-            </button>
-          )}
-
           <button
             type="button"
             className="eh-circle-btn"
@@ -1366,7 +977,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
               <path d="m20 4 1 4-4-1" />
             </svg>
           </button>
-
           <button
             type="button"
             className="eh-circle-btn"
@@ -1380,7 +990,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
               <path d="M5 4v16m7-16v16m7-16v16M2 8h6m1 8h6m1-10h6" />
             </svg>
           </button>
-
           {canFullscreen && (
             <button
               type="button"
@@ -1402,124 +1011,6 @@ export default function BlackHoleShaderStage({ hudCopy, paused = false }) {
           )}
         </div>
       </header>
-
-      {/* Guided Poetic Interactive Story Card — Single Unified Interaction! */}
-      {guideVisible && (
-        <section
-          className={`eh-story-card${promptRevealed ? ' is-revealed' : ''}${actIndex === 3 ? ' is-ctc' : ''}${rewindingBoost ? ' is-rewinding' : ''}`}
-          aria-live="polite"
-        >
-          <div className="eh-story-card__top">
-            <span className="eh-story-card__step">{activeChapter.step}</span>
-            <div className="eh-story-card__top-right">
-              {actIndex >= 1 && (
-                <span ref={liveStatRef} className="eh-story-card__stat">
-                  {actIndex === 1 ? 'a/M = 0.000' : actIndex === 2 ? 'dt/dτ = +1.0×' : 'dt/dτ = -2.6× ↺'}
-                </span>
-              )}
-              {actIndex === 3 && activeChapter.formula && (
-                <button
-                  type="button"
-                  className={`eh-story-formula-toggle${formulaOpen ? ' is-open' : ''}`}
-                  aria-expanded={formulaOpen}
-                  onClick={() => setFormulaOpen((v) => !v)}
-                >
-                  公式
-                </button>
-              )}
-              <div className="eh-story-dots" role="tablist" aria-label="时空逆转章节">
-                {[0, 1, 2, 3].map((stepIdx) => (
-                  <button
-                    key={stepIdx}
-                    type="button"
-                    role="tab"
-                    aria-selected={actIndex === stepIdx}
-                    aria-label={`Step ${stepIdx}`}
-                    className={`eh-story-dot${actIndex === stepIdx ? ' is-active' : ''}${stepIdx < actIndex ? ' is-done' : ''}`}
-                    onClick={() => controlsRef.current?.goToAct(stepIdx)}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                className="eh-story-hide-btn"
-                onClick={() => setGuideVisible(false)}
-                title={labels.freeObserve}
-              >
-                {labels.freeObserve}
-              </button>
-            </div>
-          </div>
-
-          {actIndex < 3 ? (
-            <>
-              <h2 className="eh-story-card__title">{activeChapter.title}</h2>
-              <p className="eh-story-card__body">{activeChapter.body}</p>
-
-              {activeChapter.formula && (
-                <div className="eh-story-formula">
-                  <code>{activeChapter.formula}</code>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              {formulaOpen && activeChapter.formula && (
-                <div className="eh-story-formula eh-story-formula--compact">
-                  <code>{activeChapter.formula}</code>
-                </div>
-              )}
-              <div className="eh-story-clocks">
-                <div className="eh-story-clock">
-                  <span>{labels.properClock}</span>
-                  <strong ref={properClockRef}>+00:00.0s</strong>
-                </div>
-                <div className="eh-story-clock eh-story-clock--cosmos">
-                  <span>{labels.cosmosClock}</span>
-                  <strong ref={cosmosClockRef}>+00:00.0s</strong>
-                </div>
-                <div className="eh-story-clock">
-                  <span>{labels.loopUnit} N</span>
-                  <strong ref={loopCountRef}>0.0</strong>
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className="eh-story-actions">
-            {actIndex < 3 ? (
-              <button
-                type="button"
-                className="eh-story-cta"
-                onClick={() => controlsRef.current?.nextAct()}
-              >
-                <span>{activeChapter.cta}</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className={`eh-story-cta eh-story-cta--rewind${rewindingBoost ? ' is-holding' : ''}`}
-                  onPointerDown={() => controlsRef.current?.setRewindBoost(true)}
-                  onPointerUp={() => controlsRef.current?.setRewindBoost(false)}
-                  onPointerLeave={() => controlsRef.current?.setRewindBoost(false)}
-                  onPointerCancel={() => controlsRef.current?.setRewindBoost(false)}
-                >
-                  <span className="eh-story-cta__pulse" aria-hidden="true" />
-                  <span>{rewindingBoost ? labels.rewindingNow : labels.holdRewind}</span>
-                </button>
-                <button
-                  type="button"
-                  className="eh-story-secondary"
-                  onClick={() => controlsRef.current?.goToAct(0)}
-                >
-                  {labels.replayGuide}
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-      )}
 
       {settingsOpen && (
         <section className="eh-settings" aria-label="观测设置">
