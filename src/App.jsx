@@ -354,6 +354,11 @@ export default function App() {
     const player = audioRef.current
     if (!player) return
     if (soundPlaying) {
+      if (!player.isAudible()) {
+        player.unlockFromGesture()
+        setSoundPlaying(true)
+        return
+      }
       player.stop()
       setSoundPlaying(false)
     } else if (player.start()) {

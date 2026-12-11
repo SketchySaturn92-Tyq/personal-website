@@ -107,33 +107,34 @@ function buildInscriptionTextures(inscription = 'SketchySaturn92', maxAnisotropy
 
   ctx.save()
   ctx.translate(w * 0.5, h * 0.5)
-  ctx.scale(1, 1.42)
+  ctx.scale(1, 1.38)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'
-  ctx.font = `500 206px ${fontFamily}`
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '5px'
+  ctx.font = `500 184px ${fontFamily}`
 
-  ctx.fillStyle = 'rgba(6, 7, 12, 0.78)'
-  ctx.fillText(inscription, 0, 6)
+  const safeTextMaxW = w * 0.86
+  ctx.fillStyle = 'rgba(6, 7, 12, 0.82)'
+  ctx.fillText(inscription, 0, 6, safeTextMaxW)
 
-  const textGrad = ctx.createLinearGradient(-780, -70, 780, 70)
+  const textGrad = ctx.createLinearGradient(-760, -70, 760, 70)
   textGrad.addColorStop(0, '#e5c99b')
   textGrad.addColorStop(0.46, '#f8efe0')
   textGrad.addColorStop(0.78, '#e8cfa4')
   textGrad.addColorStop(1, '#a8c6fa')
   ctx.fillStyle = textGrad
-  ctx.fillText(inscription, 0, 0)
+  ctx.fillText(inscription, 0, 0, safeTextMaxW)
   ctx.restore()
 
   eCtx.save()
   eCtx.translate(w * 0.5, h * 0.5)
-  eCtx.scale(1, 1.42)
+  eCtx.scale(1, 1.38)
   eCtx.textAlign = 'center'
   eCtx.textBaseline = 'middle'
-  if ('letterSpacing' in eCtx) eCtx.letterSpacing = '6px'
-  eCtx.font = `500 206px ${fontFamily}`
+  if ('letterSpacing' in eCtx) eCtx.letterSpacing = '5px'
+  eCtx.font = `500 184px ${fontFamily}`
   eCtx.fillStyle = '#f5dfb8'
-  eCtx.fillText(inscription, 0, 0)
+  eCtx.fillText(inscription, 0, 0, safeTextMaxW)
   eCtx.restore()
 
   const colorTex = new THREE.CanvasTexture(colorCanvas)
@@ -809,12 +810,20 @@ export default function OpeningMotion({
       return a
     })
 
+    const updateResponsiveLayout = () => {
+      const aspect = width / Math.max(1, height)
+      const inlayScale = aspect < 1 ? Math.min(1, Math.max(0.56, aspect * 1.18)) : 1
+      inlayMesh.scale.setScalar(inlayScale)
+    }
+    updateResponsiveLayout()
+
     const handleResize = () => {
       width = window.innerWidth
       height = window.innerHeight
       camera.aspect = width / height
       camera.updateProjectionMatrix()
       renderer.setSize(width, height)
+      updateResponsiveLayout()
     }
     window.addEventListener('resize', handleResize)
 
@@ -1087,11 +1096,15 @@ export default function OpeningMotion({
       const mapCam = easeInOutCubic(phase(p, 0.61, 0.73))
       const diveToShip = easeInOutCubic(phase(p, 0.87, 0.945))
 
-      const aspectZoom = width < 900 ? 1.22 : 1.0
+      const aspect = width / Math.max(1, height)
+      const galAspectZoom =
+        aspect < 1 ? Math.min(1.62, Math.max(1.25, 0.92 / Math.max(0.45, aspect))) : width < 900 ? 1.22 : 1.0
+      const chartAspectZoom =
+        aspect < 1 ? Math.min(1.48, Math.max(1.22, 0.85 / Math.max(0.45, aspect))) : width < 900 ? 1.22 : 1.0
 
       const galCamX = lerp(0, -2.2, beamCam)
-      const galCamY = lerp(9.2, 4.6, beamCam) * aspectZoom
-      const galCamZ = lerp(12.2, 10.2, beamCam) * aspectZoom
+      const galCamY = lerp(9.2, 4.6, beamCam) * galAspectZoom
+      const galCamZ = lerp(12.2, 10.2, beamCam) * galAspectZoom
 
       const galLookX = lerp(0, -0.1, beamCam)
       const galLookY = lerp(0.25, 1.65, beamCam)
@@ -1099,8 +1112,8 @@ export default function OpeningMotion({
 
       const shipWorld = starship.group.position
       const chartCamX = lerp(0, shipWorld.x * 0.82, diveToShip)
-      const chartCamY = lerp(CHART_BASE_Y + 52.0 * aspectZoom, shipWorld.y + 1.58, diveToShip)
-      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * aspectZoom, shipWorld.z + 5.4, diveToShip)
+      const chartCamY = lerp(CHART_BASE_Y + 52.0 * chartAspectZoom, shipWorld.y + 1.58, diveToShip)
+      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * chartAspectZoom, shipWorld.z + 5.4, diveToShip)
 
       const chartLookX = lerp(0, shipWorld.x * 0.88, diveToShip)
       const chartLookY = lerp(CHART_BASE_Y, shipWorld.y + 0.22, diveToShip)

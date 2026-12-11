@@ -43,7 +43,7 @@ const INTERSTELLAR_PROGRESSION = [
   },
 ]
 
-const UNLOCK_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'click']
+const UNLOCK_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchend', 'click']
 
 function createCathedralImpulse(ctx, seconds = 3.4) {
   const rate = ctx.sampleRate
@@ -79,6 +79,8 @@ export class AmbientChordPlayer {
     this.playing = false
     this.loopStarted = false
     this.unlockHandler = null
+    this.visibilityHandler = null
+    this.wxReadyHandler = null
   }
 
   ensureContext() {
@@ -87,9 +89,17 @@ export class AmbientChordPlayer {
     if (!AudioCtx) return false
     this.ctx = new AudioCtx()
 
+    this.compressor = this.ctx.createDynamicsCompressor()
+    this.compressor.threshold.value = -16
+    this.compressor.knee.value = 18
+    this.compressor.ratio.value = 4
+    this.compressor.attack.value = 0.015
+    this.compressor.release.value = 0.22
+    this.compressor.connect(this.ctx.destination)
+
     this.masterGain = this.ctx.createGain()
-    this.masterGain.gain.value = 0.22
-    this.masterGain.connect(this.ctx.destination)
+    this.masterGain.gain.value = 0.34
+    this.masterGain.connect(this.compressor)
 
     this.dryBus = this.ctx.createGain()
     this.dryBus.gain.value = 0.48
@@ -103,6 +113,37 @@ export class AmbientChordPlayer {
     this.convolver.connect(this.wetBus)
     this.wetBus.connect(this.masterGain)
 
+    return true
+  }
+
+  isAudible() {
+    return Boolean(this.playing && this.loopStarted && this.ctx && this.ctx.state === 'running')
+  }
+
+  unlockFromGesture() {
+    if (!this.ensureContext()) return false
+    try {
+      // Play a synchronous 1-sample silent buffer inside the gesture to unlock iOS Safari hardware audio
+      const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate)
+      const src = this.ctx.createBufferSource()
+      src.buffer = silent
+      src.connect(this.ctx.destination)
+      src.start(0)
+    } catch {
+      // ignore iOS silent-buffer errors
+    }
+
+    if (this.ctx.state === 'running') {
+      if (this.playing) this.beginLoop()
+      return true
+    }
+
+    this.ctx
+      .resume()
+      .then(() => {
+        if (this.playing) this.beginLoop()
+      })
+      .catch(() => {})
     return true
   }
 
@@ -121,32 +162,57 @@ export class AmbientChordPlayer {
         this.removeUnlockListeners()
         return
       }
-      if (this.ctx.state === 'suspended') {
-        this.ctx
-          .resume()
-          .then(() => {
-            this.beginLoop()
-          })
-          .catch(() => {})
-      } else if (this.ctx.state === 'running') {
-        this.beginLoop()
-      }
+      this.unlockFromGesture()
     }
     UNLOCK_EVENTS.forEach((evt) => {
       window.addEventListener(evt, this.unlockHandler, { capture: true, passive: true })
     })
+    if (typeof document !== 'undefined') {
+      this.wxReadyHandler = () => {
+        if (this.playing) this.unlockFromGesture()
+      }
+      document.addEventListener('WeixinJSBridgeReady', this.wxReadyHandler, false)
+
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible' && this.playing && this.ctx && this.ctx.state !== 'running') {
+          this.ctx
+            .resume()
+            .then(() => {
+              if (this.playing) this.beginLoop()
+            })
+            .catch(() => {})
+        }
+      }
+      document.addEventListener('visibilitychange', this.visibilityHandler)
+    }
   }
 
   removeUnlockListeners() {
-    if (!this.unlockHandler || typeof window === 'undefined') return
-    UNLOCK_EVENTS.forEach((evt) => {
-      window.removeEventListener(evt, this.unlockHandler, { capture: true })
-    })
-    this.unlockHandler = null
+    if (this.unlockHandler && typeof window !== 'undefined') {
+      UNLOCK_EVENTS.forEach((evt) => {
+        window.removeEventListener(evt, this.unlockHandler, { capture: true })
+      })
+      this.unlockHandler = null
+    }
+    if (typeof document !== 'undefined') {
+      if (this.wxReadyHandler) {
+        document.removeEventListener('WeixinJSBridgeReady', this.wxReadyHandler, false)
+        this.wxReadyHandler = null
+      }
+      if (this.visibilityHandler) {
+        document.removeEventListener('visibilitychange', this.visibilityHandler)
+        this.visibilityHandler = null
+      }
+    }
   }
 
   start() {
-    if (this.playing) return true
+    if (this.playing) {
+      if (!this.isAudible()) {
+        this.unlockFromGesture()
+      }
+      return true
+    }
     if (!this.ensureContext()) return false
 
     this.playing = true
@@ -155,12 +221,7 @@ export class AmbientChordPlayer {
     if (this.ctx.state === 'running') {
       this.beginLoop()
     } else {
-      this.ctx
-        .resume()
-        .then(() => {
-          this.beginLoop()
-        })
-        .catch(() => {})
+      this.unlockFromGesture()
       if (!this.loopStarted) {
         this.attachUnlockListeners()
       }
@@ -216,9 +277,9 @@ export class AmbientChordPlayer {
     // -------------------------------------------------------------------------
     const padFilter = this.ctx.createBiquadFilter()
     padFilter.type = 'lowpass'
-    padFilter.frequency.setValueAtTime(520, now)
-    padFilter.frequency.linearRampToValueAtTime(760, now + BAR_DURATION * 0.52)
-    padFilter.frequency.linearRampToValueAtTime(480, now + BAR_DURATION + 1.2)
+    padFilter.frequency.setValueAtTime(620, now)
+    padFilter.frequency.linearRampToValueAtTime(1080, now + BAR_DURATION * 0.52)
+    padFilter.frequency.linearRampToValueAtTime(580, now + BAR_DURATION + 1.2)
     padFilter.connect(this.dryBus)
     padFilter.connect(this.convolver)
 
