@@ -3,12 +3,17 @@ import {
   ArrowUpRight,
   BookOpen,
   Boxes,
+  Clapperboard,
   FileText,
+  Film,
   FolderGit2,
   Gamepad2,
+  Globe,
   Layers,
   Palette,
   Plug,
+  Radio,
+  Sparkles,
   Swords,
   Terminal,
 } from 'lucide-react'
@@ -16,6 +21,14 @@ import GlareHover from './components/GlareHover'
 const BlackHoleShaderStage = lazy(() => import('./BlackHoleShaderStage'))
 import { certificateAssetsById, nengwanGamesAssets } from './data/portfolioCopy'
 import './PlanetPages.css'
+
+const PLUTO_PLATFORM_ICONS = {
+  xhs: Sparkles,
+  bilibili: Clapperboard,
+  douyin: Film,
+  wechat: BookOpen,
+  youtube: Globe,
+}
 
 const PROJECT_ICON_MAP = {
   'mini-codex': Terminal,
@@ -64,6 +77,7 @@ export default function PlanetStandalonePage({
   const [buildsCategory, setBuildsCategory] = useState('games')
   const [buildsSlot, setBuildsSlot] = useState('app')
   const [activeGameIdx, setActiveGameIdx] = useState(0)
+  const [plutoChannel, setPlutoChannel] = useState('all')
 
   const timelineYears = useMemo(() => copy.timeline?.years || [], [copy.timeline?.years])
   const standaloneProjects = useMemo(
@@ -569,42 +583,176 @@ export default function PlanetStandalonePage({
       )}
 
       {/* ====================================================================
-          04 · PLUTO — 暂时留空 (Temporarily Reserved)
+          04 · PLUTO — 灵感信号台 · 自媒体与创意频道 (Data-Driven Media Hub)
           ==================================================================== */}
-      {planetId === 'pluto' && (
-        <div className="planet-body saturn-blank-wrap">
-          <div className="saturn-blank-card pluto-blank-card">
-            <svg
-              className="saturn-blank-emblem"
-              viewBox="0 0 120 72"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="50" cy="37" r="16" stroke="rgba(136,196,255,0.75)" strokeWidth="1.2" />
-              <circle cx="84" cy="29" r="6.5" stroke="rgba(229,201,155,0.62)" strokeWidth="1.1" />
-              <ellipse
-                cx="59"
-                cy="35"
-                rx="42"
-                ry="11"
-                transform="rotate(-13 59 35)"
-                stroke="rgba(136,196,255,0.28)"
-                strokeDasharray="3 4"
-                strokeWidth="0.95"
-              />
-            </svg>
-            <span className="saturn-blank-eyebrow">
-              {copy.plutoPlaceholder?.eyebrow || 'PLUTO · 39.48 AU'}
-            </span>
-            <h1 className="saturn-blank-title">
-              {copy.plutoPlaceholder?.title || '冥王星'}
-            </h1>
-            <p className="saturn-blank-note">
-              {copy.plutoPlaceholder?.note || '这一站的内容正在重新规划，暂时留空。'}
-            </p>
+      {planetId === 'pluto' && (() => {
+        const media = copy.plutoMedia || {}
+        const platforms = media.platforms || []
+        const allItems = media.items || []
+        const visibleItems =
+          plutoChannel === 'all'
+            ? allItems
+            : allItems.filter((item) => (item.platformIds || []).includes(plutoChannel))
+
+        return (
+          <div className="planet-body pluto-media-wrap">
+            <div className="pluto-media-shell">
+              <header className="pluto-media-hero">
+                <div className="pluto-media-hero__copy">
+                  <span className="pluto-media-eyebrow">
+                    <Radio size={12} />
+                    <span>{media.eyebrow || 'PLUTO · 39.48 AU · CREATIVE DISPATCH'}</span>
+                  </span>
+                  <h1 className="pluto-media-title">{media.title || '灵感信号台 · 自媒体与创意频道'}</h1>
+                  <p className="pluto-media-subtitle">{media.subtitle}</p>
+                </div>
+                {media.statusBadge && (
+                  <div className="pluto-media-status">
+                    <span className="pluto-media-status__dot" aria-hidden="true" />
+                    <span>{media.statusBadge}</span>
+                  </div>
+                )}
+              </header>
+
+              <div className="pluto-channels" role="tablist" aria-label={media.platformsLabel || '发布阵地'}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={plutoChannel === 'all'}
+                  className={`pluto-channel-pill pluto-channel-pill--all${plutoChannel === 'all' ? ' is-active' : ''}`}
+                  onClick={() => setPlutoChannel('all')}
+                >
+                  <Radio size={14} />
+                  <span>{media.allPlatformsLabel || '全部频段'}</span>
+                </button>
+
+                {platforms.map((plat) => {
+                  const Icon = PLUTO_PLATFORM_ICONS[plat.id] || Sparkles
+                  const isActive = plutoChannel === plat.id
+                  const isLive = Boolean(plat.href)
+                  return (
+                    <div
+                      key={plat.id}
+                      className={`pluto-channel-pill${isActive ? ' is-active' : ''}${isLive ? ' is-live' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        className="pluto-channel-pill__main"
+                        onClick={() => setPlutoChannel(isActive ? 'all' : plat.id)}
+                      >
+                        <Icon size={14} />
+                        <span className="pluto-channel-pill__text">
+                          <strong>{plat.name}</strong>
+                          <small>{plat.format}</small>
+                        </span>
+                        {!isLive && (
+                          <em className="pluto-channel-pill__badge">
+                            {plat.status || media.comingSoonLabel || '筹备中'}
+                          </em>
+                        )}
+                      </button>
+                      {isLive && (
+                        <a
+                          href={plat.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="pluto-channel-pill__ext"
+                          title={media.liveLabel || '前往主页'}
+                          aria-label={`${plat.name} ${media.liveLabel || ''}`}
+                        >
+                          <ArrowUpRight size={13} />
+                        </a>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {visibleItems.length > 0 ? (
+                <div className="pluto-dispatch-grid">
+                  {visibleItems.map((item, idx) => {
+                    const hasLink = Boolean(item.href)
+                    const CardTag = hasLink ? 'a' : 'article'
+                    const cardProps = hasLink
+                      ? { href: item.href, target: '_blank', rel: 'noreferrer' }
+                      : {}
+                    return (
+                      <CardTag
+                        key={item.id}
+                        className={`pluto-dispatch-card${hasLink ? ' is-clickable' : ''}`}
+                        {...cardProps}
+                      >
+                        <div className="pluto-dispatch-card__visual">
+                          {item.cover ? (
+                            <img src={item.cover} alt={item.title} loading="lazy" />
+                          ) : (
+                            <div className="pluto-dispatch-art" aria-hidden="true">
+                              <svg viewBox="0 0 320 180" fill="none">
+                                <circle
+                                  cx={160 + (idx - 1) * 28}
+                                  cy="92"
+                                  r="52"
+                                  stroke="rgba(136, 196, 255, 0.28)"
+                                  strokeWidth="1"
+                                />
+                                <ellipse
+                                  cx="160"
+                                  cy="92"
+                                  rx="116"
+                                  ry="26"
+                                  transform={`rotate(${-14 + idx * 12} 160 92)`}
+                                  stroke="rgba(229, 201, 155, 0.34)"
+                                  strokeDasharray="3 5"
+                                  strokeWidth="1"
+                                />
+                                <circle
+                                  cx={224 - idx * 32}
+                                  cy={68 + idx * 18}
+                                  r="4.5"
+                                  fill="rgba(136, 196, 255, 0.82)"
+                                />
+                              </svg>
+                            </div>
+                          )}
+                          <span className="pluto-dispatch-code">{item.code}</span>
+                          {item.status && <span className="pluto-dispatch-state">{item.status}</span>}
+                        </div>
+
+                        <div className="pluto-dispatch-card__body">
+                          <span className="pluto-dispatch-format">{item.formatLabel}</span>
+                          <h2 className="pluto-dispatch-title">{item.title}</h2>
+                          <p className="pluto-dispatch-summary">{item.summary}</p>
+                          <div className="pluto-dispatch-footer">
+                            <div className="pluto-dispatch-tags">
+                              {(item.tags || []).map((tag) => (
+                                <span key={tag} className="pluto-dispatch-tag">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                            {hasLink && (
+                              <span className="pluto-dispatch-open">
+                                <span>{media.openItemLabel || '查看作品'}</span>
+                                <ArrowUpRight size={13} />
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </CardTag>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="pluto-dispatch-empty">
+                  <p>{media.emptyFilterHint}</p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* ====================================================================
           HIDDEN EASTER EGG PAGE — EVENT HORIZON + RELATIVISTIC FREEFALL (SCHEME B)
