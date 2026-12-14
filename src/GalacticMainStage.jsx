@@ -306,6 +306,8 @@ export default function GalacticMainStage({
 
   const thrustHoldDirRef = useRef(0)
   const barrelRollStartRef = useRef(-999)
+  const entryGlideStartRef = useRef(null)
+  const hasEnteredSpaceRef = useRef(false)
 
   const targetProgressRef = useRef(initialProgress)
   const currentProgressRef = useRef(initialProgress)
@@ -371,6 +373,12 @@ export default function GalacticMainStage({
       thrustHoldDirRef.current = 0
       if (portalBloomRef.current) portalBloomRef.current.style.opacity = '0'
       if (blackHoleVeilRef.current) blackHoleVeilRef.current.style.opacity = '0'
+      if (!hasEnteredSpaceRef.current) {
+        hasEnteredSpaceRef.current = true
+        if (currentProgressRef.current < 0.04) {
+          entryGlideStartRef.current = performance.now()
+        }
+      }
       wakeLoopRef.current?.()
     }
   }, [paused])
@@ -1163,8 +1171,18 @@ export default function GalacticMainStage({
 
       const speedMag = Math.min(1, Math.abs(diff) * 14)
       const curveTurn = (aheadPt.x - shipPt.x) * -0.36
+      // Silky entry glide-in momentum catching the solar-system dive (1.75s easeOutQuint)
+      let entryRem = 0
+      if (entryGlideStartRef.current !== null) {
+        const eProg = Math.min(1, Math.max(0, (now - entryGlideStartRef.current) / 1750))
+        entryRem = Math.pow(1 - eProg, 4)
+        if (eProg >= 1) entryGlideStartRef.current = null
+      }
+      starship.group.position.z -= entryRem * 1.4
+      starship.group.position.y -= entryRem * 0.22
       starship.group.rotateZ(curveTurn + Math.sin(timeSec * 1.5) * 0.04 + barrelRollAngle)
-      starship.setThrottle((0.42 + speedMag * 1.1) * speedGearRef.current, timeSec)
+      starship.group.rotateX(entryRem * 0.14)
+      starship.setThrottle((0.42 + speedMag * 1.1 + entryRem * 0.92) * speedGearRef.current, timeSec)
 
       if (warpingPlanetRef.current) {
         const wDest = warpingPlanetRef.current
@@ -1286,17 +1304,22 @@ export default function GalacticMainStage({
         }
       } else {
         if (warpLines.visible) warpLines.visible = false
-        if (Math.abs(camera.fov - 44) > 0.05) {
-          camera.fov = 44
+        const desiredFov = 44 + entryRem * 14.0
+        if (Math.abs(camera.fov - desiredFov) > 0.04) {
+          camera.fov = desiredFov
           camera.updateProjectionMatrix()
         }
         const camBackPt = flightCurve.getPointAt(Math.max(0, curT - 0.012))
         chaseCamPos.set(
           camBackPt.x * 0.82,
-          camBackPt.y + 1.58 + Math.sin(timeSec * 0.8) * 0.08,
-          camBackPt.z + 5.4,
+          camBackPt.y + 1.58 + entryRem * 2.1 + Math.sin(timeSec * 0.8) * 0.08,
+          camBackPt.z + 5.4 + entryRem * 2.4,
         )
-        chaseLookPos.set(shipPt.x * 0.88, shipPt.y + 0.22, shipPt.z - 12)
+        chaseLookPos.set(
+          shipPt.x * 0.88,
+          shipPt.y + 0.22 - entryRem * 0.18,
+          shipPt.z - 12 - entryRem * 4.0,
+        )
 
         const aspectScale = width < 900 ? 1.26 : 1.0
         orreryCamPos.set(

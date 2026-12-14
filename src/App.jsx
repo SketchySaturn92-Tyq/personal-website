@@ -57,10 +57,9 @@ export default function App() {
   const stagePrewarmedRef = useRef(false)
   const phase2StartedRef = useRef(false)
 
-  // Mounted sequentially behind the #000000 preloader AFTER all 15 planet textures
-  // decode, so both WebGL contexts compile textured shaders & upload mipmaps to VRAM
-  // before the opening animation starts playing!
-  const [introMounted, setIntroMounted] = useState(false)
+  // Mount OpeningMotion immediately for instant first-frame entry while 2K planet
+  // textures stream in parallel during the 9.5s starport sequence!
+  const [introMounted, setIntroMounted] = useState(() => loadingActive)
   const [introPlaying, setIntroPlaying] = useState(false)
   const [stageMounted, setStageMounted] = useState(() => !loadingActive)
   const [stageLive, setStageLive] = useState(() => !loadingActive)
@@ -92,17 +91,14 @@ export default function App() {
   }, [currentLanguage.htmlLang, language])
 
   // =========================================================================
-  // STRICT TWO-PHASE LOADING PIPELINE (Instant HTML Entry + Zero Mobile Hitch):
-  // - Step 0 (index.html + main.jsx, <5 KB): User enters page immediately;
-  //   #boot-loader (0% -> 30%) loads engine & non-"My Vision" route chunks.
-  // - Phase 1 (30% -> 100% behind #boot-loader):
-  //   1) ALL 15 planetary 2K WebP textures downloaded & off-thread decoded
-  //   2) Saturn Nengwan covers + Jupiter timeline thumbnails decoded
-  //   3) OpeningMotion mounted & GPU shaders/textures prewarmed in VRAM
-  //   4) GalacticMainStage mounted & GPU shaders/textures prewarmed in VRAM
-  // - Phase 2 (triggered ONLY once animation playback begins):
-  //   - Loads "我的愿景" (NewWorldFinale chunk + ending-handwriting.m4v video),
-  //     full-res certificate modal scans, and optional non-blocking Latin fonts.
+  // INSTANT-ENTRY STREAMING PIPELINE (Zero Artificial Delay, 100% Full 2K Quality):
+  // - Phase 0 (t ~ 0..250ms): Mount OpeningMotion immediately, compile its lightweight
+  //   starport scene, and reveal the opening sequence instantaneously!
+  // - Background Stream (during the 9.5s starport & animal sequence before planets appear):
+  //   1) Download & off-thread decode all 15 NASA/Cassini 2K WebP planet textures
+  //   2) Pre-mount & GPU-compile GalacticMainStage quietly in background so the
+  //      solar-system-to-space transition has ZERO stutter or shader hitch!
+  //   3) Warm secondary chunks (PlanetPages, BlackHoleShaderStage, NewWorldFinale) & thumbs.
   // =========================================================================
   useEffect(() => {
     const boot = typeof window !== 'undefined' ? window.__SPACE_BOOT__ : null
@@ -112,72 +108,14 @@ export default function App() {
     }
 
     let cancelled = false
-    let textureRatio = 0
-    let texturesSettled = false
-    let chunksLoaded = 0
-    const totalChunks = 2
-    let mediaRatio = 0
-    let mediaStarted = false
-    let introMountTriggered = false
-    let stageMountTriggered = false
     let finished = false
 
-    // 1. Attach to singleton 15-planet WebP download & real-decode pipeline
-    //    (ZERO premature 12s fake-timeout: resolves ONLY when planet bitmaps are genuinely decoded!)
+    // Start 15-planet 2K WebP stream immediately in background (non-blocking for starport!)
     preloadPlanetTextures((ratio) => {
-      textureRatio = ratio
       boot?.setTextureRatio?.(ratio)
     }).then(() => {
-      texturesSettled = true
-      textureRatio = 1
       boot?.setTextureRatio?.(1)
     })
-
-    // 2. Non-NewWorld route chunks (already warmed by main.jsx)
-    const bumpChunk = () => {
-      chunksLoaded += 1
-    }
-    import('./PlanetPages').then(bumpChunk).catch(bumpChunk)
-    import('./BlackHoleShaderStage').then(bumpChunk).catch(bumpChunk)
-
-    // 3. Start lightweight planet UI thumbnails ONLY AFTER all 15 planet 3D textures
-    //    finish downloading so ZERO HTTP bandwidth is stolen from planet surfaces!
-    const startUiThumbWarmup = () => {
-      if (mediaStarted) return
-      mediaStarted = true
-      const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
-      const mediaUrls = [
-        `${baseUrl}projects/nengwan/icon.png`,
-        ...nengwanGamesAssets.map((g) => g.image),
-        ...Object.values(certificateAssetsById).map((c) => c.thumb),
-      ].filter(Boolean)
-      let mediaDoneCount = 0
-      if (mediaUrls.length === 0) {
-        mediaRatio = 1
-        return
-      }
-      mediaUrls.forEach((src) => {
-        let imgSettled = false
-        const img = new Image()
-        const onSettled = () => {
-          if (imgSettled) return
-          imgSettled = true
-          window.clearTimeout(imgGuard)
-          mediaDoneCount += 1
-          mediaRatio = mediaDoneCount / mediaUrls.length
-        }
-        const imgGuard = window.setTimeout(onSettled, 8000)
-        img.onload = () => {
-          if (typeof img.decode === 'function') {
-            img.decode().catch(() => {}).finally(onSettled)
-          } else {
-            onSettled()
-          }
-        }
-        img.onerror = onSettled
-        img.src = src
-      })
-    }
 
     const finishPhase1 = () => {
       if (finished || cancelled) return
@@ -189,7 +127,7 @@ export default function App() {
         setLoadingFading(true)
         window.setTimeout(() => {
           if (!cancelled) setLoadingActive(false)
-        }, 480)
+        }, 300)
       }
       if (boot?.finish) {
         boot.finish(startReveal)
@@ -199,58 +137,16 @@ export default function App() {
     }
 
     let rafId = 0
+    const startedAt = performance.now()
     const tick = () => {
       if (cancelled || finished) return
-
-      if (texturesSettled && !mediaStarted) {
-        startUiThumbWarmup()
-      }
-
-      const bootAtTail = !boot || (boot.getProgress?.() ?? 97) >= 97
-
-      // Mount OpeningMotion ONLY after ALL 15 planet textures are genuinely decoded
-      // AND #boot-loader has glided smoothly into 97%+
-      if (!introMountTriggered && texturesSettled && bootAtTail) {
-        introMountTriggered = true
-        setIntroMounted(true)
-      }
-
-      // Report GPU step 1 and mount GalacticMainStage on the next animation frame
-      if (!stageMountTriggered && openingPrewarmedRef.current) {
-        stageMountTriggered = true
+      if (openingPrewarmedRef.current || performance.now() - startedAt > 900) {
         boot?.setGpuStep?.(1)
-        window.requestAnimationFrame(() => {
-          if (!cancelled) setStageMounted(true)
-        })
-      }
-
-      if (stagePrewarmedRef.current) {
-        boot?.setGpuStep?.(2)
-      }
-
-      const chunkScore = chunksLoaded / totalChunks
-      const openingScore = openingPrewarmedRef.current ? 1 : introMountTriggered ? 0.45 : 0
-      const stageScore = stagePrewarmedRef.current ? 1 : stageMountTriggered ? 0.45 : 0
-      const phase1Sub =
-        chunkScore * 0.06 +
-        textureRatio * 0.62 +
-        mediaRatio * 0.06 +
-        openingScore * 0.13 +
-        stageScore * 0.13
-      const fallbackPct = Math.min(99, Math.round(20 + phase1Sub * 79))
-      setLoadProgress((prev) => (fallbackPct > prev ? fallbackPct : prev))
-
-      const phase1Complete =
-        texturesSettled &&
-        chunksLoaded >= totalChunks &&
-        mediaRatio >= 1 &&
-        openingPrewarmedRef.current &&
-        stagePrewarmedRef.current
-
-      if (phase1Complete) {
         finishPhase1()
         return
       }
+      const pct = Math.min(95, Math.round(40 + ((performance.now() - startedAt) / 900) * 55))
+      setLoadProgress((prev) => (pct > prev ? pct : prev))
       rafId = window.requestAnimationFrame(tick)
     }
     rafId = window.requestAnimationFrame(tick)
@@ -261,9 +157,23 @@ export default function App() {
     }
   }, [loadingActive])
 
-  // Phase 2A: Once the opening animation starts playing (after 100% of planet 3D
-  // textures are ALREADY in GPU VRAM!), preload "我的愿景" (NewWorldFinale chunk +
-  // in-memory Blob URL for ending-handwriting.m4v) + secondary detail cards sequentially!
+  // Quietly pre-mount & GPU-prewarm GalacticMainStage during the opening starport
+  // phase (around t = 1.6s, long before the solar-to-space transition at t ~ 13s)
+  // so handoff into outer space is 100% stutter-free!
+  useEffect(() => {
+    if (!introPlaying || stageMounted) return undefined
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (!cancelled) setStageMounted(true)
+    }, 1600)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [introPlaying, stageMounted])
+
+  // Background Phase 2: Once opening playback begins, warm secondary route chunks,
+  // UI thumbnails, and NewWorldFinale handwriting video without competing with first frame.
   useEffect(() => {
     if (loadingActive && !introPlaying) return undefined
     if (phase2StartedRef.current) return undefined
@@ -271,7 +181,26 @@ export default function App() {
     let aborted = false
     const timer = window.setTimeout(async () => {
       const baseUrl = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+      // Wait for planet textures to finish before downloading secondary UI media
+      await preloadPlanetTextures().catch(() => {})
+      if (aborted) return
+
+      import('./PlanetPages').catch(() => {})
+      import('./BlackHoleShaderStage').catch(() => {})
       import('./NewWorldFinale').catch(() => {})
+
+      const uiThumbs = [
+        `${baseUrl}projects/nengwan/icon.png`,
+        ...nengwanGamesAssets.map((g) => g.image),
+        ...Object.values(certificateAssetsById).map((c) => c.thumb),
+      ].filter(Boolean)
+      uiThumbs.forEach((src) => {
+        const img = new Image()
+        img.decoding = 'async'
+        if ('fetchPriority' in img) img.fetchPriority = 'low'
+        img.src = src
+      })
+
       try {
         if (typeof window !== 'undefined' && !window.__HANDWRITING_VIDEO_BLOB_URL__) {
           const res = await fetch(`${baseUrl}assets/ending-handwriting.m4v`, {
@@ -291,7 +220,6 @@ export default function App() {
         // NewWorldFinale falls back directly to `${BASE_URL}assets/ending-handwriting.m4v`
       }
 
-      // Sequential warm of secondary inside-planet detail images after handwriting video
       const secondaryImgs = [
         `${baseUrl}projects/rag-flow-optimized.png`,
         `${baseUrl}assets/gaming-setup.jpg`,
@@ -308,7 +236,7 @@ export default function App() {
           img.src = secondaryImgs[i]
         })
       }
-    }, 600)
+    }, 900)
     return () => {
       aborted = true
       window.clearTimeout(timer)
@@ -516,13 +444,21 @@ export default function App() {
             onOpeningPrewarmed={() => {
               openingPrewarmedRef.current = true
             }}
-            onPortalOpen={() => setStageLive(true)}
+            onPortalOpen={() => {
+              setStageMounted(true)
+              setStageLive(true)
+            }}
             onComplete={() => {
+              setStageMounted(true)
               setStageLive(true)
               setIntroPlaying(false)
-              window.setTimeout(() => {
-                setIntroMounted(false)
-              }, 1400)
+              // Defer WebGL teardown until the space stage has cleanly settled (zero frame drop!)
+              const cleanup = () => setIntroMounted(false)
+              if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+                window.setTimeout(() => window.requestIdleCallback(cleanup, { timeout: 1200 }), 450)
+              } else {
+                window.setTimeout(cleanup, 900)
+              }
             }}
           />
         )}

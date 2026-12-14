@@ -860,19 +860,21 @@ export default function OpeningMotion({
       const p = clamp(elapsed / TOTAL_DURATION_MS, 0, 1)
       const timeSec = elapsed * 0.001
 
-      if (!portalNotifiedRef.current && p >= 0.996) {
+      // Wake the pre-warmed GalacticMainStage early (p = 0.855) so BOTH scenes glide
+      // in sync during the cinematic cross-dissolve — ZERO frame hitch or sudden snap!
+      if (!portalNotifiedRef.current && p >= 0.855) {
         portalNotifiedRef.current = true
         callbacksRef.current.onPortalOpen?.()
       }
 
-      if (!passthroughApplied && p >= 0.955) {
+      if (!passthroughApplied && p >= 0.92) {
         passthroughApplied = true
         stage.classList.add('is-passthrough')
       }
 
-      // Solar System Planar Map reveals at p = 0.60..0.96, then dissolves cleanly before starfield handoff
+      // Solar System Planar Map reveals at p = 0.60..0.95, dissolving gracefully as camera dives into deep space
       const chartReveal = easeOutCubic(phase(p, 0.6, 0.69))
-      const handoffFade = 1 - easeInOutCubic(phase(p, 0.935, 0.975))
+      const handoffFade = 1 - easeInOutCubic(phase(p, 0.87, 0.955))
       solarSystemStage.visible = chartReveal > 0.01 && handoffFade > 0.01
       if (p >= 0.52 || solarSystemStage.visible) {
         const orrery = ensureFullOrrery()
@@ -943,13 +945,15 @@ export default function OpeningMotion({
         sampleQuadCurve(uDep, depPt)
         sampleQuadCurve(Math.min(0.99, uDep + 0.03), depAhead)
 
+        const alignSpace = easeInOutCubic(phase(p, 0.85, 0.985))
         starship.group.position.copy(depPt)
-        starship.group.lookAt(
-          2 * depPt.x - depAhead.x,
-          2 * depPt.y - depAhead.y,
-          2 * depPt.z - depAhead.z,
-        )
-        starship.group.scale.setScalar(0.42)
+        // Smoothly align nose from outward Mars trajectory toward deep-space -Z cruise heading
+        const lookX = lerp(2 * depPt.x - depAhead.x, depPt.x, alignSpace)
+        const lookY = lerp(2 * depPt.y - depAhead.y, depPt.y + 0.04, alignSpace)
+        const lookZ = lerp(2 * depPt.z - depAhead.z, depPt.z + 2.0, alignSpace)
+        starship.group.lookAt(lookX, lookY, lookZ)
+        // Match GalacticMainStage ship scale (0.58) smoothly during the dive
+        starship.group.scale.setScalar(lerp(0.42, 0.58, alignSpace))
       }
 
       // Wide UFO Tractor Beam (active p = 0.34 .. 0.61)
@@ -996,7 +1000,7 @@ export default function OpeningMotion({
             ? 0.32 * (1 - hoverArrive * 0.72)
             : p < 0.6
               ? 0.08
-              : 0.34 + easeOutCubic(phase(p, 0.6, 0.73)) * 0.85
+              : 0.34 + easeOutCubic(phase(p, 0.6, 0.73)) * 0.62 + easeInOutCubic(phase(p, 0.82, 0.96)) * 0.52
       starship.setThrottle(throttle, timeSec)
 
       // Solo reveal of SketchySaturn92 first (p = 0.00..0.11), then fade out on liftoff
@@ -1090,11 +1094,21 @@ export default function OpeningMotion({
       })
 
       // -----------------------------------------------------------------------
-      // CAMERA CHOREOGRAPHY
+      // CAMERA CHOREOGRAPHY (Continuous Cinematic Dive + Dynamic FOV Glide)
       // -----------------------------------------------------------------------
       const beamCam = easeInOutCubic(phase(p, 0.26, 0.42))
       const mapCam = easeInOutCubic(phase(p, 0.61, 0.73))
-      const diveToShip = easeInOutCubic(phase(p, 0.87, 0.945))
+      // Continuous swooping dive from planar solar map directly behind SS-92 (no mid-air hard stop!)
+      const diveRaw = phase(p, 0.80, 0.99)
+      const diveToShip = diveRaw < 0.5
+        ? 8 * diveRaw * diveRaw * diveRaw * diveRaw
+        : 1 - Math.pow(-2 * diveRaw + 2, 4) / 2
+      const fovBoost = easeInOutCubic(phase(p, 0.83, 0.985))
+      const targetFov = 44 + fovBoost * 14.0
+      if (Math.abs(camera.fov - targetFov) > 0.04) {
+        camera.fov = targetFov
+        camera.updateProjectionMatrix()
+      }
 
       const aspect = width / Math.max(1, height)
       const galAspectZoom =
@@ -1111,13 +1125,13 @@ export default function OpeningMotion({
       const galLookZ = lerp(0.1, 0.25, beamCam)
 
       const shipWorld = starship.group.position
-      const chartCamX = lerp(0, shipWorld.x * 0.82, diveToShip)
-      const chartCamY = lerp(CHART_BASE_Y + 52.0 * chartAspectZoom, shipWorld.y + 1.58, diveToShip)
-      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * chartAspectZoom, shipWorld.z + 5.4, diveToShip)
+      const chartCamX = lerp(0, shipWorld.x * 0.85, diveToShip)
+      const chartCamY = lerp(CHART_BASE_Y + 52.0 * chartAspectZoom, shipWorld.y + 2.35, diveToShip)
+      const chartCamZ = lerp(CHART_BASE_Z + 24.0 * chartAspectZoom, shipWorld.z + 6.4, diveToShip)
 
-      const chartLookX = lerp(0, shipWorld.x * 0.88, diveToShip)
+      const chartLookX = lerp(0, shipWorld.x * 0.9, diveToShip)
       const chartLookY = lerp(CHART_BASE_Y, shipWorld.y + 0.22, diveToShip)
-      const chartLookZ = lerp(CHART_BASE_Z - 1.5, shipWorld.z - 12.0, diveToShip)
+      const chartLookZ = lerp(CHART_BASE_Z - 1.5, shipWorld.z - 14.0, diveToShip)
 
       camera.position.set(
         lerp(galCamX, chartCamX, mapCam),
@@ -1132,9 +1146,10 @@ export default function OpeningMotion({
 
       renderer.render(scene, camera)
 
-      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.955, 1.0)))
+      // Long, silky cross-dissolve overlapping with GalacticMainStage's live momentum entry glide
+      stage.style.opacity = String(1 - easeInOutCubic(phase(p, 0.885, 0.992)))
       if (hudRef.current) {
-        hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.88, 0.96)))
+        hudRef.current.style.opacity = String(1 - easeOutCubic(phase(p, 0.84, 0.93)))
       }
 
       if (pausedRef.current) {

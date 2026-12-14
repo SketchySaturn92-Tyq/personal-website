@@ -109,7 +109,7 @@
                     : '正在预载深空资源'
           }
         } catch (e) {}
-        var visualPct = 1
+        var visualPct = 12
         var chunkRatio = 0
         var texRatio = 0
         var gpuStep = 0
@@ -117,15 +117,6 @@
         var finished = false
         var onRevealedCb = null
         var lastTs = performance.now()
-
-        var tailPhase = 0 // 0 = gliding 1..96%, 97 = at 97%, 98 = at 98%, 99 = at 99%
-        var tailStartWork = 0
-        var stepEnteredAt = 0
-        var dwell97Ms = 320
-
-        function getWork() {
-          return Math.min(1, chunkRatio * 0.14 + texRatio * 0.72 + (gpuStep / 2) * 0.14)
-        }
 
         function paint(val) {
           var clamped = Math.max(1, Math.min(100, val))
@@ -140,78 +131,37 @@
           finished = true
           visualPct = 100
           paint(100)
-          setTimeout(function () {
-            if (typeof onRevealedCb === 'function') {
-              try {
-                onRevealedCb()
-              } catch (e) {}
-            }
+          if (typeof onRevealedCb === 'function') {
+            try {
+              onRevealedCb()
+            } catch (e) {}
+          }
+          requestAnimationFrame(function () {
             if (el) el.classList.add('is-fading')
-          }, 70)
+          })
           setTimeout(function () {
             if (el && el.parentNode) el.parentNode.removeChild(el)
-          }, 550)
+          }, 340)
         }
 
-        // Smooth 1% -> 96% continuous glide, then strict 1:1:1 balanced progression
-        // across 97%, 98%, and 99% driven by real byte-weighted texture & GPU work!
+        // Zero-artificial-delay responsive progress bar: reveals immediately once
+        // the opening WebGL frame is warm, while 2K planet textures stream in background.
         function step(now) {
           if (finished) return
           var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000))
           lastTs = now
-          var work = getWork()
-
-          if (tailPhase === 0) {
-            var baseSpeed =
-              visualPct < 55
-                ? 42
-                : visualPct < 82
-                  ? 32
-                  : 22
-            var workPct = work * 97
-            if (readyToFinish) {
-              baseSpeed = 135
-            } else if (workPct > visualPct + 3) {
-              baseSpeed += (workPct - visualPct) * 1.5
-            }
-            visualPct = Math.min(97, visualPct + baseSpeed * dt)
-            if (visualPct >= 97) {
-              tailPhase = 97
-              tailStartWork = Math.min(0.86, work)
-              stepEnteredAt = now
-              visualPct = 97.1
+          if (readyToFinish) {
+            visualPct = Math.min(100, visualPct + Math.max(260, (100 - visualPct) * 18) * dt)
+            paint(visualPct)
+            if (visualPct >= 99.6) {
+              completeAndFade()
+              return
             }
           } else {
-            var remSpan = Math.max(0.14, 1 - tailStartWork)
-            var tailFrac = Math.max(0, Math.min(1, (work - tailStartWork) / remSpan))
-            var stepDwell = now - stepEnteredAt
-
-            if (tailPhase === 97) {
-              visualPct = Math.min(97.92, 97.1 + Math.min(0.82, tailFrac * 2.4))
-              if ((tailFrac >= 0.34 || readyToFinish) && stepDwell >= 320) {
-                dwell97Ms = stepDwell
-                tailPhase = 98
-                stepEnteredAt = now
-                visualPct = 98.08
-              }
-            } else if (tailPhase === 98) {
-              visualPct = Math.min(98.92, 98.08 + Math.min(0.84, Math.max(0, tailFrac - 0.34) * 2.4))
-              var min98 = readyToFinish ? 320 : Math.max(320, Math.min(2600, dwell97Ms * 0.82))
-              if ((tailFrac >= 0.68 || readyToFinish) && stepDwell >= min98) {
-                tailPhase = 99
-                stepEnteredAt = now
-                visualPct = 99.08
-              }
-            } else if (tailPhase === 99) {
-              visualPct = Math.min(99.85, 99.08 + Math.min(0.77, Math.max(0, tailFrac - 0.68) * 2.4))
-              if (readyToFinish && stepDwell >= 320) {
-                completeAndFade()
-                return
-              }
-            }
+            var target = Math.min(94, 18 + chunkRatio * 52 + (gpuStep > 0 ? 24 : 0) + texRatio * 10)
+            visualPct += (target - visualPct) * Math.min(1, dt * 10)
+            paint(visualPct)
           }
-
-          paint(visualPct)
           requestAnimationFrame(step)
         }
         requestAnimationFrame(step)

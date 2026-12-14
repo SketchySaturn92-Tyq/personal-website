@@ -1,9 +1,9 @@
-// Ultra-lightweight (~1.5 KB gzipped) entry bootstrapper:
-// Immediately starts BOTH engine module imports AND byte-tracked 2K planetary
-// WebP texture preloading at t = 0ms so planets get maximum head start!
+// Ultra-lightweight entry bootstrapper:
+// Immediately mounts React + OpeningMotion while streaming 2K planetary WebP
+// textures in parallel in the background (zero blocking on secondary route chunks!).
 
 let bootChunksDone = 0
-const totalBootChunks = 6
+const totalBootChunks = 5
 const onBootChunk = () => {
   bootChunksDone += 1
   window.__SPACE_BOOT__?.setChunkRatio?.(bootChunksDone / totalBootChunks)
@@ -30,9 +30,6 @@ Promise.all([
     onBootChunk()
     return m
   }),
-  Promise.all([import('./PlanetPages.jsx'), import('./BlackHoleShaderStage.jsx')])
-    .catch(() => {})
-    .then(onBootChunk),
 ]).then(([, , ReactMod, ReactDOMClient, AppMod]) => {
   const { StrictMode, createElement } = ReactMod
   const { createRoot } = ReactDOMClient
